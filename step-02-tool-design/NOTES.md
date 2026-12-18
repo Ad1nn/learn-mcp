@@ -37,15 +37,15 @@ npm run deploy
 ## Tool selection prompts
 
 1. "Log that I called Ali at Karachi Foods, he wants a price list on Friday."
-   Picked:
+   Picked: Write 
 2. "What notes do I have so far?"
-   Picked:
+   Picked: Read 
 3. "Show me the full Karachi Foods note."
-   Picked:
+   Picked: List 
 4. "Remind me to email Lahore Traders the invoice next week."
-   Picked:
+   Picked: Write 
 5. "Remove the Karachi Foods note, it's done."
-   Picked:
+   Picked: Delete 
 
 Practice: 
 1. B
