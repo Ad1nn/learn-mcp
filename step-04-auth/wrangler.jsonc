@@ -1,0 +1,32 @@
+{
+  // Cloudflare's config for this Worker. Each step deploys as its own Worker.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-18",
+  "observability": { "enabled": true },
+  // Some of our packages import Zod as "zod" and others as "zod/v4". Bundled
+  // separately, they become two copies of Zod that don't recognise each other's schemas,
+  // and the Worker stops at startup with "ZodLazy is not a constructor". This points
+  // both names at the one copy in node_modules.
+  "alias": { "zod/v4": "zod" },
+  // The notes live in Workers KV, so every copy of the Worker sees the same notes.
+  // Step 4 has its own namespace (npx wrangler kv namespace create learn-mcp-step-04-notes),
+  // so step 3 keeps working while it is graded.
+  "kv_namespaces": [{ "binding": "NOTES", "id": "e2b3495018c149bebcb45a2bbfefe708" }],
+  // Better Auth's database: users, sessions, companies, members, OAuth clients and tokens.
+  // D1 holds auth data only. Created with: npx wrangler d1 create learn-mcp-step-04-auth
+  // Its tables come from the SQL files in migrations/ (npx wrangler d1 migrations apply).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "4eb5e66f-d935-45a7-b4eb-6d02d52b78fa",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Where the deployed Worker lives. Locally, .dev.vars overrides it with http://localhost:8787.
+  // It is not a secret; BETTER_AUTH_SECRET is (see .dev.vars.example).
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-04.ad1nn.workers.dev" }
+}
