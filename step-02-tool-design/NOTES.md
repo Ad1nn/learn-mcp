@@ -31,7 +31,7 @@ npm run deploy
 
 ## Clients
 
-- Claude: tested through a custom connector. Screenshot: `claude.png` (TODO: add).
+- Claude: tested through a custom connector. Screenshot: `claude.png`.
 - ChatGPT: not tested, because ChatGPT developer mode (custom MCP servers) isn't available on my plan, so `chatgpt.png` is missing.
 
 ## Tool selection prompts
