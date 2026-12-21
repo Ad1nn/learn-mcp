@@ -1,0 +1,16 @@
+# Copy this file to .dev.vars for local development (.dev.vars is git-ignored).
+# Generate a secret with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+BETTER_AUTH_URL=http://localhost:8787
+# Neon Postgres, the business database. Paste each branch's connection string from the
+# Neon console (Connect button). They contain the database password, so they live only here
+# locally, and in a Wrangler secret in production (npx wrangler secret put DATABASE_URL).
+# DATABASE_URL: your dev branch, for npm run dev and npm run db:migrate.
+DATABASE_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
+# TEST_DATABASE_URL: the step-05-test branch. The tests wipe it on every run, so never
+# point it at a branch whose data you want to keep. The first time, run
+# npm run db:allow-test-wipe to mark the branch: the tests refuse to wipe an unmarked one.
+TEST_DATABASE_URL=postgresql://user:password@ep-example-test.region.aws.neon.tech/neondb?sslmode=require
+# STEP05_DATABASE_URL: the step-05 branch, which the deployed server uses. Only the scripts
+# read it: npm run db:migrate -- STEP05_DATABASE_URL
+STEP05_DATABASE_URL=postgresql://user:password@ep-example-step05.region.aws.neon.tech/neondb?sslmode=require
