@@ -182,6 +182,8 @@ The spreadsheet report comes out Rs 35,820 too low, because it has to skip the f
 - A company with no sales gets nothing from any question, though other companies' data is in the same tables.
 - Unknown questions, SQL typed into a date and limits over 50 are refused.
 
+I tested the live server in Claude. I haven't tested it in ChatGPT, because I don't have a paid ChatGPT plan.
+
 ## Prompts to try in Claude and ChatGPT
 
 1. How is my sales database organized? Explain the tables and how they connect.
