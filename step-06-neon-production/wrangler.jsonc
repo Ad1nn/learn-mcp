@@ -1,0 +1,35 @@
+{
+  // Cloudflare's config for this Worker. Each step deploys as its own Worker.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  // Today's date in UTC. No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-22",
+  "observability": { "enabled": true },
+  // Some of our packages import Zod as "zod" and others as "zod/v4". Bundled
+  // separately, they become two copies of Zod that don't recognise each other's schemas,
+  // and the Worker stops at startup with "ZodLazy is not a constructor". This points
+  // both names at the one copy in node_modules.
+  "alias": { "zod/v4": "zod" },
+  // Better Auth's database: users, sessions, companies, members, OAuth clients and tokens.
+  // D1 holds auth data only. Created with: npx wrangler d1 create learn-mcp-step-06-auth
+  // Its tables come from the SQL files in migrations/ (npx wrangler d1 migrations apply).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-06-auth",
+      "database_id": "cff638d1-ef90-4739-be93-b84cccc1211e",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Hyperdrive: a pool of open connections in front of Neon. The Worker's only way to the
+  // business database. The connection string (role sales_connector) is stored in Hyperdrive,
+  // not here. Query caching is OFF: the cache matches on the query's text and values, and
+  // can't see which company the transaction was set to.
+  // Locally, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .env (git-ignored)
+  // points the same binding straight at the dev branch, with no pooling.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "01f4fa435e3e43ecbd04d2da50c161be" }],
+  // Where the deployed Worker lives. Locally, .dev.vars overrides it with http://localhost:8787.
+  // It is not a secret; BETTER_AUTH_SECRET is (see .dev.vars.example).
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-06.ad1nn.workers.dev" }
+}

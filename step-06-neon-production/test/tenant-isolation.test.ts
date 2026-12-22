@@ -1,0 +1,393 @@
+import type { Client } from "pg";
+import { beforeAll, describe, expect, it } from "vitest";
+import { forTenant } from "../src/db";
+import { createOrder, listOrders } from "../src/orders";
+import { answerQuestion, COMPARISON_NAMES, compareDesigns, describeSchema, QUESTION_NAMES, SUMMARY_GROUPS, summarizeSales } from "../src/sales";
+import { newSignedInUser, type SignedIn } from "./auth";
+import { asConnector, asOwner, seedCompany, SMALL, type SmallCompany } from "./db";
+import { callTool, rpc } from "./mcp";
+
+// Proof that companies stay apart (book lesson 19.12), and proof that the proof works: a
+// check that has never failed might be unable to fail, so bugs are planted for it to find.
+//
+// There are two checks, because each one is blind to something the other sees:
+// - dataMatrix acts as each company against every table, through a "door" to the database.
+//   It tests the policies and the door, whatever the tools' SQL says.
+// - queryCheck runs a tool's own SQL as the owner, who skips row-level security. It tests
+//   the SQL, with the policies out of the way.
+
+// The rival sells the same products, at other prices, to other customers. The same names on
+// both sides matter: a query that forgets its company could otherwise be right by luck.
+const RIVAL: SmallCompany = {
+  prices: { Apple: 700, Milk: 800, Honey: 900 },
+  customers: [
+    { name: "Zara", email: "zara@rival.test", city: "Gwadar" },
+    { name: "Yusuf", email: "yusuf@rival.test", city: "Skardu" },
+  ],
+  orders: [
+    { number: "R-1", date: "2026-01-15", customer: "Zara", lines: [["Apple", 1, 700]] },
+    { number: "R-2", date: "2026-02-15", customer: "Yusuf", lines: [["Milk", 4, 800], ["Apple", 2, 700]] },
+  ],
+};
+
+let small: SignedIn;
+let rival: SignedIn;
+
+beforeAll(async () => {
+  [small, rival] = await Promise.all([newSignedInUser("small"), newSignedInUser("rival")]);
+  await asOwner(async (db) => {
+    await seedCompany(db, small.orgId, SMALL);
+    await seedCompany(db, rival.orgId, RIVAL);
+    await db.query(
+      `INSERT INTO staging.flat_sales (org_id, order_number, customer_name, customer_email, customer_city, product, category, unit_price, quantity)
+       VALUES ($1, 'B-1', 'Ann', 'ann@example.test', 'Lahore', 'Apple', 'Fruit', '10', '10'),
+              ($2, 'R-1', 'Zara', 'zara@rival.test', 'Gwadar', 'Apple', 'Fruit', '700', '1')`,
+      [small.orgId, rival.orgId],
+    );
+  });
+}, 60_000);
+
+// ------------------------------------------------------------- the data matrix
+
+// How a query reaches the database for a company. The real door is forTenant.
+type Door = { <T>(orgId: string, work: (db: Client) => Promise<T>): Promise<T>; sharesOneConnection?: true };
+const realDoor: Door = (orgId, work) => forTenant({ orgId }, work, "write");
+
+// Migrations 002 and 003 left these behind. No tool reads them, so the connector may not.
+const CLOSED_TABLES = ["staging.order_items_2nf", "staging.orders_2nf", "staging.products_2nf", "staging.sales_1nf"];
+
+class Undo extends Error {}
+
+type Truth = {
+  tables: string[];
+  rows: Map<string, number>;
+  // One real customer, order and product of each company, to aim a stolen write at.
+  targets: Map<string, { customer: number; order: number; product: number }>;
+};
+
+// What is really in the database, as the owner sees it.
+function groundTruth(): Promise<Truth> {
+  return asOwner(async (db) => {
+    // Every table with an org_id, read from the catalog, so a table added later is tested
+    // from its first day.
+    const found = await db.query<{ name: string }>(
+      `SELECT table_schema || '.' || table_name AS name FROM information_schema.columns
+       WHERE column_name = 'org_id' AND table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1`,
+    );
+    const truth: Truth = { tables: found.rows.map((r) => r.name), rows: new Map(), targets: new Map() };
+    expect(truth.tables.length).toBeGreaterThanOrEqual(10);
+    for (const { orgId } of [small, rival]) {
+      for (const table of truth.tables) {
+        const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1`, [orgId]);
+        truth.rows.set(`${table} ${orgId}`, rows[0]!.n);
+      }
+      const { rows } = await db.query<{ customer: number; order: number; product: number }>(
+        `SELECT o.customer_id AS customer, o.order_id AS order, p.product_id AS product
+         FROM orders o JOIN products p ON p.org_id = o.org_id AND p.name = 'Honey' WHERE o.org_id = $1 LIMIT 1`,
+        [orgId],
+      );
+      truth.targets.set(orgId, rows[0]!);
+    }
+    return truth;
+  });
+}
+
+// Every problem found, in words. An empty list means the companies are apart.
+async function dataMatrix(door: Door, truth?: Truth): Promise<string[]> {
+  const { tables, rows: realRows, targets } = truth ?? (await groundTruth());
+
+  // Reading with no filter at all must give my rows, all of them, and nobody else's.
+  const checkReading = async (me: SignedIn, table: string): Promise<string[]> => {
+    const seen = await door(me.orgId, async (db) => (await db.query<{ org_id: string }>(`SELECT org_id FROM ${table}`)).rows).catch(
+      (error: Error) => error.message,
+    );
+    const closed = CLOSED_TABLES.includes(table);
+    if (typeof seen === "string") {
+      return closed && /permission denied/.test(seen) ? [] : [`${table}: reading failed: ${seen}`];
+    }
+    const problems: string[] = [];
+    if (closed) problems.push(`${table}: the connector can read it`);
+    if (seen.some((row) => row.org_id !== me.orgId)) problems.push(`${table}: shows another company's rows`);
+    const mine = seen.filter((row) => row.org_id === me.orgId).length;
+    if (mine !== realRows.get(`${table} ${me.orgId}`)) problems.push(`${table}: shows ${mine} of my rows, not all of them`);
+    return problems;
+  };
+
+  // Writing a perfectly valid row, but for the other company, must be refused by the policy.
+  const checkWriting = async (me: SignedIn, table: string, sql: string, values: (string | number)[]): Promise<string[]> => {
+    const outcome = await door(me.orgId, async (db): Promise<Error> => {
+      await db.query(sql, values);
+      throw new Undo("written"); // Never keep it, even if the database allowed it.
+    }).catch((error: Error) => error);
+    if (outcome instanceof Undo) return [`${table}: accepts a row for another company`];
+    return /row-level security/.test(outcome.message) ? [] : [`${table}: refused for the wrong reason: ${outcome.message}`];
+  };
+
+  const checks: (() => Promise<string[]>)[] = [];
+  for (const [me, other] of [[small, rival], [rival, small]] as const) {
+    for (const table of tables) checks.push(() => checkReading(me, table));
+    const target = targets.get(other.orgId)!;
+    checks.push(
+      () => checkWriting(me, "orders",
+        "INSERT INTO orders (org_id, customer_id, order_number, order_date) VALUES ($1, $2, 'STOLEN', '2026-01-01')",
+        [other.orgId, target.customer]),
+      () => checkWriting(me, "order_items",
+        "INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price) VALUES ($1, $2, $3, 1, 1)",
+        [other.orgId, target.order, target.product]),
+    );
+  }
+  // A few at a time: each check opens its own connection, which is slow from far away.
+  // A door that shares one connection can only be used by one check at a time.
+  const atOnce = door.sharesOneConnection ? 1 : 6;
+  const problems: string[] = [];
+  for (let i = 0; i < checks.length; i += atOnce) {
+    problems.push(...(await Promise.all(checks.slice(i, i + atOnce).map((check) => check()))).flat());
+  }
+  return problems;
+}
+
+// ------------------------------------------------------------- the query check
+
+type ToolQuery = (db: Client, who: SignedIn) => Promise<unknown>;
+
+// Runs the queries one after the other in an open transaction and gives back their answers.
+// Each one is undone afterwards, so create_order leaves nothing behind.
+async function answers(db: Client, who: SignedIn, queries: ToolQuery[]): Promise<string[]> {
+  const all: string[] = [];
+  for (const query of queries) {
+    await db.query("SAVEPOINT before");
+    all.push(JSON.stringify(await query(db, who)));
+    await db.query("ROLLBACK TO SAVEPOINT before");
+  }
+  return all;
+}
+
+// Does this SQL give a company the same answer when row-level security isn't there to help?
+// Returns the queries that don't, which means they rely on row-level security alone.
+async function queryCheck(queries: ToolQuery[]): Promise<ToolQuery[]> {
+  const compare = async (who: SignedIn) => {
+    const [withPolicies, without] = await Promise.all([
+      forTenant(who, (db) => answers(db, who, queries), "write"),
+      asOwner(async (db) => {
+        await db.query("BEGIN");
+        return answers(db, who, queries).finally(() => db.query("ROLLBACK"));
+      }),
+    ]);
+    return queries.filter((_query, i) => withPolicies[i] !== without[i]);
+  };
+  const [forSmall, forRival] = await Promise.all([compare(small), compare(rival)]);
+  return queries.filter((query) => forSmall.includes(query) || forRival.includes(query));
+}
+
+// Every query of every sales tool. A tool that isn't here fails a test below.
+const message = (error: Error) => error.message;
+const TOOL_QUERIES: Record<string, ToolQuery[]> = {
+  describe_schema: [(db, { orgId }) => describeSchema(db, orgId)],
+  answer_business_question: QUESTION_NAMES.map((q): ToolQuery => (db, { orgId }) => answerQuestion(db, orgId, q, undefined, undefined, 50)),
+  get_sales_summary: SUMMARY_GROUPS.map((by): ToolQuery => (db, { orgId }) => summarizeSales(db, orgId, by, undefined, undefined, 50)),
+  compare_designs: COMPARISON_NAMES.map((c): ToolQuery => (db, { orgId }) => compareDesigns(db, orgId, c)),
+  list_orders: [
+    (db, { orgId }) => listOrders(db, orgId, {}, 50, undefined),
+    (db, { orgId }) => listOrders(db, orgId, { product: "Apple" }, 50, undefined),
+    // A customer of only one of the two companies, and names nobody has: the "not found"
+    // answers list the company's names, so they are queries too.
+    (db, { orgId }) => listOrders(db, orgId, { customer: "Ann" }, 50, undefined).catch(message),
+    (db, { orgId }) => listOrders(db, orgId, { customer: "Nobody" }, 50, undefined).catch(message),
+    (db, { orgId }) => listOrders(db, orgId, { product: "Nothing" }, 50, undefined).catch(message),
+  ],
+  create_order: [
+    (db, who) =>
+      createOrder(db, who, {
+        customer: who.orgId === small.orgId ? "Ann" : "Zara",
+        orderDate: "2026-03-01",
+        items: [{ product: "Apple", quantity: 2 }, { product: "Milk", quantity: 1 }],
+      }),
+  ],
+};
+
+// ----------------------------------------------------------------------- tests
+
+describe("the real server", () => {
+  it("passes the data matrix", async () => {
+    expect(await dataMatrix(realDoor)).toEqual([]);
+  });
+
+  it("has a query check for every sales tool", async () => {
+    const { tools } = (await rpc(small.token, "tools/list")).result as { tools: { name: string }[] };
+    // list_company_members reads D1, not Neon. Its tests are in auth.test.ts.
+    const salesTools = tools.map((t) => t.name).filter((name) => name !== "list_company_members");
+    expect(salesTools.sort()).toEqual(Object.keys(TOOL_QUERIES).sort());
+  });
+
+  it.each(Object.keys(TOOL_QUERIES))("%s filters by company in its own SQL", async (tool) => {
+    expect(await queryCheck(TOOL_QUERIES[tool]!)).toEqual([]);
+  });
+
+  it("gives the rival nothing of the other company's, whichever tool it asks", async () => {
+    const page = await callTool(small.token, "list_orders", { limit: 1 });
+    const calls: [tool: string, args: Record<string, unknown>][] = [
+      ["describe_schema", {}],
+      ...QUESTION_NAMES.map((question): [string, Record<string, unknown>] => ["answer_business_question", { question }]),
+      ...SUMMARY_GROUPS.map((by): [string, Record<string, unknown>] => ["get_sales_summary", { by }]),
+      ...COMPARISON_NAMES.map((question): [string, Record<string, unknown>] => ["compare_designs", { question }]),
+      ["list_orders", {}],
+      // A page bookmark taken from the other company.
+      ["list_orders", { cursor: page.structuredContent!.nextCursor }],
+      ["create_order", { customer: "Ann", items: [{ product: "Apple", quantity: 1 }] }],
+    ];
+    const results = await Promise.all(calls.map(async ([tool, args]) => ({ tool, text: JSON.stringify(await callTool(rival.token, tool, args)) })));
+    for (const { tool, text } of results) {
+      expect(text, tool).not.toMatch(/\bAnn\b|\bBen\b|example\.test|Lahore|Quetta|B-[123]/);
+    }
+  });
+
+  it("says exactly the same about another company's customer as about one that doesn't exist", async () => {
+    for (const [tool, extra] of [["list_orders", {}], ["create_order", { items: [{ product: "Apple", quantity: 1 }] }]] as const) {
+      const theirs = await callTool(rival.token, tool, { customer: "ann@example.test", ...extra });
+      const nobody = await callTool(rival.token, tool, { customer: "nobody@example.test", ...extra });
+      expect(theirs.isError).toBe(true);
+      expect(theirs).toEqual(nobody);
+    }
+  });
+
+  it("forgets the company between transactions on one connection", async () => {
+    await asConnector(async (db) => {
+      const visible = async () => (await db.query<{ org_id: string }>("SELECT DISTINCT org_id FROM customers")).rows.map((r) => r.org_id);
+      for (let i = 0; i < 10; i++) {
+        const { orgId } = i % 2 ? small : rival;
+        await db.query("BEGIN");
+        await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
+        expect(await visible()).toEqual([orgId]);
+        await db.query("COMMIT");
+        expect(await visible()).toEqual([]);
+      }
+    });
+  });
+});
+
+describe("planted bugs: which check catches which", () => {
+  // The planted policy lives only inside a transaction that is rolled back, so nobody else
+  // ever sees it. This door stays on that one connection and becomes the connector there.
+  async function matrixWithPolicyChange(change: string | null): Promise<string[]> {
+    // Counted first: changing a policy locks its table, and another connection would wait.
+    const truth = await groundTruth();
+    return asOwner(async (db) => {
+      await db.query("BEGIN");
+      try {
+        if (change) await db.query(change);
+        await db.query("GRANT sales_connector TO CURRENT_USER WITH SET TRUE");
+        await db.query("SET LOCAL ROLE sales_connector");
+        const door: Door = async (orgId, work) => {
+          await db.query("SAVEPOINT door");
+          try {
+            await db.query("SELECT set_config('app.tenant_id', $1, true)", [orgId]);
+            return await work(db);
+          } finally {
+            await db.query("ROLLBACK TO SAVEPOINT door");
+          }
+        };
+        door.sharesOneConnection = true;
+        return await dataMatrix(door, truth);
+      } finally {
+        await db.query("ROLLBACK");
+      }
+    });
+  }
+
+  it("bug 1, a policy that lets any row be written: the matrix catches it", async () => {
+    // First without the bug, so we know it is the bug that is caught and not this door.
+    expect(await matrixWithPolicyChange(null)).toEqual([]);
+    const caught = "orders: accepts a row for another company";
+    expect(await matrixWithPolicyChange("ALTER POLICY own_company ON orders WITH CHECK (true)")).toEqual([caught, caught]);
+  }, 300_000); // Two matrices, one check at a time.
+
+  it("bug 2, a query outside forTenant: the matrix catches it", async () => {
+    const problems = await dataMatrix((_orgId, work) => asConnector(work));
+    // It fails closed: nothing leaks, but the company can't see its own rows either.
+    expect(problems).toContain("public.customers: shows 0 of my rows, not all of them");
+    expect(problems.filter((p) => p.includes("another company's rows"))).toEqual([]);
+  });
+
+  it("bug 3, a tool query with no org_id: only the query check catches it", async () => {
+    const forgetful: ToolQuery = async (db) => (await db.query("SELECT name, city FROM customers ORDER BY name")).rows;
+    // Behind the policies its answer is right, so nothing that runs as the connector can tell.
+    expect(await forTenant(small, (db) => forgetful(db, small))).toEqual([
+      { name: "Ann", city: "Lahore" },
+      { name: "Ben", city: "Quetta" },
+    ]);
+    expect(await forTenant(rival, (db) => forgetful(db, rival))).toEqual([
+      { name: "Yusuf", city: "Skardu" },
+      { name: "Zara", city: "Gwadar" },
+    ]);
+    expect(await queryCheck([forgetful])).toEqual([forgetful]);
+  });
+});
+
+describe("the roles, and the gaps row-level security doesn't cover", () => {
+  it("the connector can't skip row-level security, itself or through a role it belongs to", async () => {
+    const { rows } = await asConnector((db) =>
+      db.query("SELECT rolname, rolbypassrls, rolsuper, rolcreaterole FROM pg_roles WHERE pg_has_role(current_user, oid, 'MEMBER')"),
+    );
+    expect(rows).toEqual([{ rolname: "sales_connector", rolbypassrls: false, rolsuper: false, rolcreaterole: false }]);
+  });
+
+  it("every business table is enabled, forced and has the one policy, for all roles", async () => {
+    const { rows } = await asOwner((db) =>
+      db.query(
+        `SELECT c.oid::regclass::text AS name, c.relrowsecurity AND c.relforcerowsecurity AS forced,
+                p.polname AS policy, p.polroles = '{0}' AS "forEveryone", p.polcmd = '*' AS "forEverything",
+                pg_get_expr(p.polqual, c.oid) AS "using", pg_get_expr(p.polwithcheck, c.oid) AS "withCheck"
+         FROM pg_class c
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'org_id'
+         LEFT JOIN pg_policy p ON p.polrelid = c.oid
+         WHERE c.relkind IN ('r', 'p')`,
+      ),
+    );
+    const own = "(org_id = current_setting('app.tenant_id'::text, true))";
+    expect(rows.length).toBeGreaterThanOrEqual(10);
+    for (const row of rows) {
+      expect(row).toMatchObject({ forced: true, policy: "own_company", forEveryone: true, forEverything: true, using: own, withCheck: own });
+    }
+  });
+
+  it.each([
+    ["change a table", "ALTER TABLE orders ADD COLUMN x int", /must be owner/],
+    ["create a table", "CREATE TABLE public.mine (id int)", /permission denied/],
+    ["edit a row", "UPDATE products SET list_price = 0", /permission denied/],
+    ["delete a row", "DELETE FROM orders", /permission denied/],
+    ["empty a table", "TRUNCATE order_items", /permission denied/],
+    ["switch the policies off", "ALTER TABLE orders DISABLE ROW LEVEL SECURITY", /must be owner/],
+  ])("the connector can't %s", async (_name, sql, reason) => {
+    await expect(asConnector((db) => db.query(sql))).rejects.toThrow(reason);
+  });
+
+  it("not even the owner may TRUNCATE a table", async () => {
+    await asOwner(async (db) => {
+      // In a transaction, so that a failure of this test doesn't empty the table.
+      await db.query("BEGIN");
+      await expect(db.query("TRUNCATE order_items")).rejects.toThrow(/permission denied/);
+      await db.query("ROLLBACK");
+    });
+  });
+
+  it("the connector can't reach a function or view that runs with someone else's rights", async () => {
+    const { rows } = await asConnector((db) =>
+      db.query(
+        `SELECT p.oid::regprocedure::text AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE p.prosecdef AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+           AND has_schema_privilege(n.oid, 'USAGE') AND has_function_privilege(p.oid, 'EXECUTE')
+         UNION ALL
+         SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND has_table_privilege(c.oid, 'SELECT')
+           AND (c.relkind = 'm' OR (c.relkind = 'v' AND NOT coalesce(c.reloptions::text ~ 'security_invoker=(true|on|1)', false)))`,
+      ),
+    );
+    expect(rows).toEqual([]);
+  });
+
+  it("only src/db.ts opens a connection", () => {
+    const sources = import.meta.glob<string>("../src/*.ts", { query: "?raw", import: "default", eager: true });
+    const openers = Object.entries(sources).filter(([, code]) => /\.HYPERDRIVE\b|new Client\b|new Pool\b/.test(code));
+    expect(openers.map(([file]) => file)).toEqual(["../src/db.ts"]);
+  });
+});
