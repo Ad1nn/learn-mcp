@@ -133,4 +133,4 @@ Score:7/10
 
 - **What I learned:I got to know about the concept of hyperdrive in cloudflare 
 - **What was hard, and how I got past it:understanding how row level security work , by understanding it using ai 
-- **What I will learn next on my own: I will learn about how to makesure one company data doesnt leak to another using agent factory bool 
+- **What I will learn next on my own: I will learn about how to makesure one company data doesnt leak to another using agent factory book
