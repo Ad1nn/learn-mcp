@@ -1,0 +1,51 @@
+{
+  // Cloudflare's config for this Worker. Each step deploys as its own Worker.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-09",
+  "main": "src/index.ts",
+  // The newest date the installed local runtime supports, so tests run what is deployed. No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-22",
+  "observability": { "enabled": true },
+  // Some of our packages import Zod as "zod" and others as "zod/v4". Bundled
+  // separately, they become two copies of Zod that don't recognise each other's schemas,
+  // and the Worker stops at startup with "ZodLazy is not a constructor". This points
+  // both names at the one copy in node_modules.
+  "alias": { "zod/v4": "zod" },
+  // Better Auth's database: users, sessions, companies, members, OAuth clients and tokens.
+  // D1 holds auth data only. Created with: npx wrangler d1 create learn-mcp-step-09-auth
+  // Its tables come from the SQL files in migrations/ (npx wrangler d1 migrations apply).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-09-auth",
+      "database_id": "391e9710-04f0-419a-9cab-ab688c1fa347",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Hyperdrive: a pool of open connections in front of Neon. The Worker's only way to the
+  // business database. The connection string (role sales_connector) is stored in Hyperdrive,
+  // not here. Query caching is OFF: the cache matches on the query's text and values, and
+  // can't see which company the transaction was set to.
+  // Locally, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .env (git-ignored)
+  // points the same binding straight at the test branch, with no pooling. The other binding has
+  // its own variable.
+  //
+  // One entry per tenant database (step 7). src/db.ts picks between them, and nothing else may:
+  // - HYPERDRIVE: the shared database, for most companies.
+  // - HYPERDRIVE_ENTERPRISE: the enterprise company's own database, in its own Neon project.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "5266f84865164d94b15e99645317ad50" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "57a65e6351434d77889433c3d1bd9f51" }
+  ],
+  // A copy of each company's settings. Every key starts with the company (tenantKey in src/tenant.ts).
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "5ea42fc897474ce3bf75fecb689a055d" }],
+  // Workers AI turns text into embeddings (src/embeddings.ts). It has no local version: with
+  // "npm run dev" each call goes to Cloudflare and uses the account's daily allowance.
+  "ai": { "binding": "AI", "remote": true },
+  // EMBEDDINGS picks the model: "workers-ai" is the real one. The tests set it to "test", a
+  // stand-in that needs no network. Vectors from the two are never compared.
+  //
+  // Where the deployed Worker lives. Locally, .dev.vars overrides it with http://localhost:8787.
+  // It is not a secret; BETTER_AUTH_SECRET is (see .dev.vars.example).
+  "vars": { "EMBEDDINGS": "workers-ai", "BETTER_AUTH_URL": "https://learn-mcp-step-09.ad1nn.workers.dev" }
+}

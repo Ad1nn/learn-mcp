@@ -1,0 +1,40 @@
+# Fails when the search copied from step 08 gets worse in step 09. It needs no secrets: the database is a throwaway one
+# inside this job, and the embeddings come from the stand-in in src/embeddings.ts.
+name: step-09 retrieval
+on:
+  push:
+    paths: ["step-09-generative-ui-mcp-apps/**", ".github/workflows/step-09-retrieval.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: step-09-generative-ui-mcp-apps
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          # Not a secret: this database exists only while the job runs.
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_OWNER_URL: postgresql://postgres:throwaway@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-09-generative-ui-mcp-apps/package-lock.json
+      - run: npm ci
+      # The types file is committed, so this checks our code without signing in to Cloudflare.
+      - run: npx tsc
+      - run: npx tsc -p widgets
+      - run: npm run build:widgets
+      - run: node scripts/migrate.ts TEST_OWNER_URL
+      - run: npm run eval:retrieval -- --test

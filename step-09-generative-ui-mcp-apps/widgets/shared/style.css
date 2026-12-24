@@ -1,0 +1,53 @@
+/* The app (Claude, ChatGPT) sends its own colors and fonts as the variables named --color-…
+   and --font-…. light-dark() gives a fallback for each theme when an app sends none. */
+:root {
+  color-scheme: light dark;
+  --ink: var(--color-text-primary, light-dark(#1a1a19, #f2f1ee));
+  --ink-soft: var(--color-text-secondary, light-dark(#5c5b57, #b5b3ad));
+  --line: var(--color-border-tertiary, light-dark(#e4e2dc, #3a3936));
+  --field: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
+  --field-line: var(--color-border-primary, light-dark(#8a8880, #85837c));
+  --danger: var(--color-text-danger, light-dark(#a32020, #ff9d94));
+  --bar: light-dark(#257de0, #338ced);
+  --round: var(--border-radius-sm, 6px);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 14px; background: transparent; color: var(--ink);
+  font: 14px/1.45 var(--font-sans, system-ui, sans-serif);
+}
+h1 { font-size: 15px; font-weight: 600; margin: 0; }
+p { margin: 0; }
+.soft { color: var(--ink-soft); font-size: 13px; }
+.problem { color: var(--danger); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.stack { display: grid; gap: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 500; color: var(--ink-soft); }
+th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.date { white-space: nowrap; }
+button {
+  font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--field-line);
+  border-radius: var(--round); padding: 6px 12px; min-height: 34px; cursor: pointer;
+}
+button.main, button[aria-pressed="true"] { background: var(--ink); color: var(--field); border-color: var(--ink); }
+button:disabled { opacity: 0.55; cursor: default; }
+input {
+  font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--field-line);
+  border-radius: var(--round); padding: 6px 9px; min-height: 34px; width: 100%;
+}
+:focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-soft); }
+/* A chat can be as narrow as a phone. */
+@media (max-width: 520px) { .wide-only { display: none; } }
+.fields { display: grid; grid-template-columns: 1fr 180px; gap: 10px; }
+.line { display: grid; grid-template-columns: 1fr 100px auto; gap: 10px; align-items: end; }
+.between { justify-content: space-between; }
+@media (max-width: 520px) {
+  .fields { grid-template-columns: 1fr; }
+  .line { grid-template-columns: 1fr auto; }
+  .line label:first-child { grid-column: 1 / -1; }
+}

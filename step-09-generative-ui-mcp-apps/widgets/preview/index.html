@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widget preview</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { font: 14px system-ui; margin: 16px; }
+      body.dark { background: #191919; color: #eee; }
+      iframe { width: 100%; max-width: 680px; border: 1px solid #8886; border-radius: 10px; display: block; margin: 12px 0; }
+      nav { display: grid; gap: 4px; }
+      nav a { margin-right: 10px; color: inherit; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <nav></nav>
+    <main></main>
+    <pre id="log"></pre>
+    <script type="module" src="./host.ts"></script>
+  </body>
+</html>
