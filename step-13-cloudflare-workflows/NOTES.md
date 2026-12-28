@@ -81,7 +81,11 @@ These were not clean first runs. My internet connection dropped several times. A
 
 ## Live test in Claude
 
-TO FILL IN after the deploy.
+On 2026-12-29 (Pakistan time), in my own company with the demo sales:
+
+- The 2026 report was started, built and then waited for approval: 107 orders, 1,435 units, revenue 1,250,010. A separate count in the database gave the same numbers.
+- I approved it as the company's admin, and it was published about three minutes after it was started.
+- In the Cloudflare dashboard the run first showed as Running and then as Completed.
 
 ## Prompts to try
 
