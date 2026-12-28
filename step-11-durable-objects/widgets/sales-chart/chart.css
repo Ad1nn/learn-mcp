@@ -1,0 +1,17 @@
+.chart { position: relative; height: 190px; margin-left: 44px; }
+.tick { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.tick span { position: absolute; right: 100%; margin-right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
+.columns { position: absolute; inset: 0; display: flex; }
+/* The whole height of a month reacts to the pointer, not only its bar. */
+.column { flex: 1; min-width: 0; height: 100%; min-height: 0; padding: 0 1px; border: 0; border-radius: 0; display: flex; align-items: flex-end; justify-content: center; }
+.column i { width: 100%; max-width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+.months { display: flex; margin: 5px 0 0 44px; font-size: 11px; color: var(--ink-soft); }
+.months span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+.bars { display: grid; gap: 2px; }
+.bar { display: grid; grid-template-columns: minmax(80px, 32%) 1fr; gap: 10px; align-items: center; width: 100%; padding: 3px 0; min-height: 28px; border: 0; text-align: left; font-size: 13px; }
+.bar .track { display: flex; align-items: center; gap: 8px; }
+.bar .name { overflow-wrap: anywhere; }
+.bar i { height: 16px; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 1px; }
+.column:hover i, .column:focus-visible i, .bar:hover i, .bar:focus-visible i { filter: brightness(1.2); }
+.readout { min-height: 20px; }
+summary { cursor: pointer; font-size: 13px; color: var(--ink-soft); }
