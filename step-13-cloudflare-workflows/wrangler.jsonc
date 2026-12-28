@@ -1,0 +1,94 @@
+{
+  // Cloudflare's config for this Worker. Each step deploys as its own Worker.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-13",
+  "main": "src/index.ts",
+  // The newest date the installed local runtime supports, so tests run what is deployed. No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+  "compatibility_date": "2026-12-22",
+  "observability": { "enabled": true },
+  // Some of our packages import Zod as "zod" and others as "zod/v4". Bundled
+  // separately, they become two copies of Zod that don't recognise each other's schemas,
+  // and the Worker stops at startup with "ZodLazy is not a constructor". This points
+  // both names at the one copy in node_modules.
+  "alias": { "zod/v4": "zod" },
+  // Bundles the skills' Markdown files as text, so src/skills.ts can import them.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  // Better Auth's database: users, sessions, companies, members, OAuth clients and tokens.
+  // D1 holds auth data only. Created with: npx wrangler d1 create learn-mcp-step-13-auth
+  // Its tables come from the SQL files in migrations/ (npx wrangler d1 migrations apply).
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_name": "learn-mcp-step-13-auth",
+      "database_id": "3f9ffd87-5334-4346-a088-664ca9bd5ce8",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // Hyperdrive: a pool of open connections in front of Neon. The Worker's only way to the
+  // business database. The connection string (role sales_connector) is stored in Hyperdrive,
+  // not here. Query caching is OFF: the cache matches on the query's text and values, and
+  // can't see which company the transaction was set to.
+  // Locally, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE in .env (git-ignored)
+  // points the same binding straight at the test branch, with no pooling. The other binding has
+  // its own variable.
+  //
+  // One entry per tenant database (step 7). src/db.ts picks between them, and nothing else may:
+  // - HYPERDRIVE: the shared database, for most companies.
+  // - HYPERDRIVE_ENTERPRISE: the enterprise company's own database, in its own Neon project.
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "dd6955e97fb04549a1aa324539521819" },
+    { "binding": "HYPERDRIVE_ENTERPRISE", "id": "b105589260a348208aec6e384b3cba1b" }
+  ],
+  // One UserState object per person per company (src/user-state.ts): their draft order and their
+  // rate limit. The binding is how the Worker reaches the objects. There is nothing to create
+  // first: an object exists from the first call to its name.
+  "durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+  // Tells Cloudflare, once, that this class is new and keeps its data in SQLite (the free plan
+  // allows only that kind). Renaming or removing the class later needs a new entry with a new tag.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+  // Bulk imports (src/imports.ts). This Worker is both ends of the queue: bulk_import_orders sends
+  // messages, and the queue() handler in src/index.ts receives them. A queue has ONE consumer, so
+  // the names carry the step number: a later step must not take this step's messages.
+  "queues": {
+    "producers": [{ "binding": "ORDER_IMPORTS", "queue": "learn-mcp-step-13-order-imports" }],
+    "consumers": [
+      {
+        "queue": "learn-mcp-step-13-order-imports",
+        // Hand over up to 5 messages (250 rows) at once, or what there is after 2 seconds.
+        "max_batch_size": 5,
+        "max_batch_timeout": 2,
+        // Three more tries after the first, then the message goes to the dead-letter queue.
+        "max_retries": 3,
+        "dead_letter_queue": "learn-mcp-step-13-order-imports-dlq",
+        // At most two consumers at a time, so a big import can't take every database connection.
+        "max_concurrency": 2
+      },
+      {
+        // Marks the rows of a message that failed on every try, so its import still finishes.
+        // Many tries, 5 minutes apart: a message that runs out of them here is deleted.
+        "queue": "learn-mcp-step-13-order-imports-dlq",
+        "max_batch_size": 5,
+        "max_batch_timeout": 2,
+        "max_retries": 100,
+        "max_concurrency": 1
+      }
+    ]
+  },
+  // Yearly sales reports (src/report-workflow.ts): one durable job with ordered steps, which waits
+  // for an admin's approval. The class runs in this same Worker, and the binding is how the tools
+  // start a run, look at it and send it the approval. Deploying creates it.
+  "workflows": [
+    { "name": "learn-mcp-step-13-generate-sales-report", "binding": "SALES_REPORTS", "class_name": "GenerateSalesReport" }
+  ],
+  // A copy of each company's settings. Every key starts with the company (tenantKey in src/tenant.ts).
+  "kv_namespaces": [{ "binding": "SETTINGS_CACHE", "id": "41c5cc1c8d244426a09c23acb37d924e" }],
+  // Workers AI turns text into embeddings (src/embeddings.ts). It has no local version: with
+  // "npm run dev" each call goes to Cloudflare and uses the account's daily allowance.
+  "ai": { "binding": "AI", "remote": true },
+  // EMBEDDINGS picks the model: "workers-ai" is the real one. The tests set it to "test", a
+  // stand-in that needs no network. Vectors from the two are never compared.
+  //
+  // Where the deployed Worker lives. Locally, .dev.vars overrides it with http://localhost:8787.
+  // It is not a secret; BETTER_AUTH_SECRET is (see .dev.vars.example).
+  "vars": { "EMBEDDINGS": "workers-ai", "BETTER_AUTH_URL": "https://learn-mcp-step-13.adanbutt239.workers.dev" }
+}

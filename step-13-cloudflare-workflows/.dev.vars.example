@@ -1,0 +1,6 @@
+# Copy this file to .dev.vars for local development (.dev.vars is git-ignored).
+# Everything here becomes a binding the Worker can read, so no database address belongs in
+# it: those are in .env (see .env.example).
+# Generate a secret with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+BETTER_AUTH_SECRET=replace-with-a-long-random-value
+BETTER_AUTH_URL=http://localhost:8787
