@@ -1,0 +1,32 @@
+{
+  "mustReach": {
+    "@cf/baai/bge-m3": { "found": 10, "abstained": 2, "codes": 3, "products": 5 },
+    "test-stand-in-v1": { "found": 8, "abstained": 2, "codes": 3, "products": 4 }
+  },
+  "policies": [
+    { "company": "retailer", "question": "How much can I take off the price without asking my boss?", "expect": { "document": "discounts.md", "line": 3 } },
+    { "company": "retailer", "question": "A shop is buying from us for the first time. Can they have a cheaper price?", "expect": { "document": "discounts.md", "line": 5 } },
+    { "company": "retailer", "question": "The customer opened a packet and now wants to send it back. Is that allowed?", "expect": { "document": "returns.md", "line": 4 } },
+    { "company": "retailer", "question": "Some bags arrived broken. How long do they have to tell us?", "expect": { "document": "returns.md", "line": 5 } },
+    { "company": "retailer", "question": "A client still owes us money from last month. Can I sell them more?", "expect": { "document": "credit-terms.md", "line": 6 } },
+    { "company": "retailer", "question": "How many days of annual leave do I get?", "expect": "abstain" },
+    { "company": "small", "question": "How much can I take off the price without asking my boss?", "expect": { "document": "discounts.md", "line": 3 } },
+    { "company": "small", "question": "Do we give money back when unopened goods are returned?", "expect": { "document": "returns.md", "line": 3 } },
+    { "company": "small", "question": "Who pays for the van when a customer in Lahore sends goods back?", "expect": { "document": "returns.md", "line": 6 } },
+    { "company": "small", "question": "Can a loyal customer pay later instead of on delivery?", "expect": { "document": "credit-terms.md", "line": 4 } },
+    { "company": "small", "question": "Can I make the chilli powder cheaper for a good customer?", "expect": { "document": "discounts.md", "line": 7 } },
+    { "company": "small", "question": "What is the wifi password at the office?", "expect": "abstain" }
+  ],
+  "codes": [
+    { "company": "retailer", "question": "What is form RT-7 for?", "expect": { "document": "returns.md", "line": 5 } },
+    { "company": "retailer", "question": "CR-3", "expect": { "document": "credit-terms.md", "line": 5 } },
+    { "company": "retailer", "question": "When do I need DA-20?", "expect": { "document": "discounts.md", "line": 4 } }
+  ],
+  "products": [
+    { "need": "something for deep frying in a restaurant", "expect": "Canola Oil 5L" },
+    { "need": "a hot drink without much caffeine", "expect": "Green Tea 25 bags" },
+    { "need": "something gentle for a person with an upset stomach", "expect": "Moong Dal 1kg" },
+    { "need": "a laptop charger", "expect": "abstain" },
+    { "need": "a fridge for keeping vaccines cold", "expect": "abstain" }
+  ]
+}
