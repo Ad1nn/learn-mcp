@@ -1,4 +1,4 @@
-import { createExecutionContext, createMessageBatch, getQueueResult } from "cloudflare:test";
+import { createExecutionContext, createMessageBatch, getQueueResult, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { forTenant } from "../src/db";
@@ -64,6 +64,11 @@ let rival: SignedIn;
 beforeAll(async () => {
   [ann, rival] = await Promise.all([newCompany("ann"), newCompany("rival", RIVAL)]);
 }, 240_000);
+// The limit of 20 writes a minute has its own tests (drafts.test.ts). On a fast computer, this file's
+// writes all fall in one minute and would run into it.
+beforeEach(async () => {
+  for (const who of [ann, rival]) await runInDurableObject(userState(who), (_object, { storage }) => storage.kv.delete("writes"));
+});
 
 async function newCompany(label: string, sales = SMALL): Promise<SignedIn> {
   const who = await newSignedInUser(label);
