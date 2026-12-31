@@ -83,9 +83,17 @@ jobs:
       - run: npm run build:widgets
       - name: Set up the two test databases
         run: |
+          # An owner like Neon's: it owns the database but is no superuser. A superuser passes every
+          # permission check, so the tests about what the owner may not do would mean nothing.
+          for port in 5433 5434; do
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/postgres" \
+              -c "CREATE ROLE neondb_owner LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'throwaway'" \
+              -c "CREATE DATABASE stockroom_test OWNER neondb_owner"
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/stockroom_test" -c "CREATE EXTENSION vector"
+          done
           {
-            echo "TEST_OWNER_URL=postgresql://postgres:throwaway@127.0.0.1:5433/postgres"
-            echo "ENTERPRISE_TEST_OWNER_URL=postgresql://postgres:throwaway@127.0.0.1:5434/postgres"
+            echo "TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5433/stockroom_test"
+            echo "ENTERPRISE_TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5434/stockroom_test"
           } > .env
           npm run db:allow-test-wipe
           node --env-file=.env scripts/reset-test-db.ts

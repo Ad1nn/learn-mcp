@@ -15,6 +15,7 @@ Checked version: the one deployed to `learn-mcp-step-17` on 31 December 2026 at 
 - **Oracle case 12 did not match in the first run.** Small's company asked for Karachi Foods, and the server refused with "Customer not found" where the oracle expected an empty list. Adan decided that the server is right, so the expected answer changed and the code did not. Nothing of Retailer's was shown.
 - **The policies were missing on the live server** when evals 21 and 22 were typed first. They were loaded, and both prompts were typed again.
 - **One oracle query was wrong at first.** January to June ended on 1 July and gave 649,360 instead of 649,000. It was corrected before the comparison.
+- **The first run on GitHub failed.** The four test jobs stopped while setting up their databases. The guard against wiping the wrong database compared two addresses without their port, and on GitHub only the port differs. The guard now compares the port too. A rehearsal on fresh databases then showed a second problem: the jobs worked as a database superuser, who may do everything, so the test "not even the owner may TRUNCATE a table" could not pass. The jobs now use an owner without superuser rights, as on Neon.
 
 ## What this does not prove
 

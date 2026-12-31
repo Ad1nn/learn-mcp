@@ -21,8 +21,10 @@ export function databaseUrl(variable: string): URL {
   return url;
 }
 
+// The port counts too: two servers on one machine differ only there, as in the GitHub check. An
+// address without a port means 5432.
 export function sameDatabase(a: URL, b: URL): boolean {
-  return a.hostname === b.hostname && a.pathname === b.pathname;
+  return a.hostname === b.hostname && (a.port || "5432") === (b.port || "5432") && a.pathname === b.pathname;
 }
 
 // Fills in one line of .env, leaving the rest as it is.
