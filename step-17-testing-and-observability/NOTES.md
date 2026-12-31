@@ -52,7 +52,9 @@ On 2026-12-31, on a Postgres on my computer: all 452 passed, in groups side by s
 
 `npm run test:neon`, the main company-isolation tests on the real Neon test databases: 6 of 6.
 
-The GitHub checks were tried on a clean copy of the folder, without my local settings files: install, architecture check, types, widgets and 24 of the tests. The first real run on GitHub comes with my push.
+On GitHub, all five jobs passed in the [third run](https://github.com/Ad1nn/learn-mcp/actions/runs/52969253972). The first two runs failed because of the database set-up and one test. `VERIFICATION.md` says what was wrong.
+
+Pictures: `claude.png` (the green GitHub run), `claude-evals.png` (the eval results) and `claude-trace.png` (the trace of one `list_orders` call on the live server: 382 ms for the tool, of which 107 ms for the database transaction).
 
 ## Evals
 

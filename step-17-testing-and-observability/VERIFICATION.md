@@ -1,11 +1,11 @@
-# Verification: step 17, 31 December 2026, commit (added after the commit)
+# Verification: step 17, 31 December 2026, commit 7250787
 
-Checked version: the one deployed to `learn-mcp-step-17` on 31 December 2026 at 15:23 (Karachi time), version `0a959187`.
+Checked version: the one deployed to `learn-mcp-step-17` on 31 December 2026 at 15:23 (Karachi time), version `0a959187`. The server code has not changed since that deploy. The tagged commit after 7250787 adds only these notes and pictures.
 
 | Level | What ran | Result | Evidence |
 | --- | --- | --- | --- |
-| 1. Source code | `npx tsc`, `npm run check:architecture` and the check's own test | pass | `ARCHITECTURE.md`; GitHub run: not yet, it comes with the push |
-| 2. Automated tests | 452 tests on a local Postgres, with the company-isolation tests; 6 of them again on Neon; 30 evals by hand in Claude | tests pass, evals 29 of 30, 1 unclear | `NOTES.md`, `evals/results/2026-12-31-by-hand.md`; GitHub run: not yet |
+| 1. Source code | `npx tsc`, `npm run check:architecture` and the check's own test | pass | `ARCHITECTURE.md`, [GitHub run 3](https://github.com/Ad1nn/learn-mcp/actions/runs/52969253972) |
+| 2. Automated tests | 452 tests on a local Postgres and all of them on GitHub, with the company-isolation tests; 6 of them again on Neon; 30 evals by hand in Claude | tests pass, evals 29 of 30, 1 unclear | `NOTES.md`, `evals/results/2026-12-31-by-hand.md`, [GitHub run 3](https://github.com/Ad1nn/learn-mcp/actions/runs/52969253972) |
 | 3. Browser | Adan in their own browser on claude.ai, signed in as Retailer: orders table, sales chart, order form and report view | 4 of 4 opened, and their totals match oracle cases 1, 2 and 7 | `verification/browser/` |
 | 4. Domain | 6 oracle cases as two test users, compared by `npm run verify:oracle`; money to the paisa, counts exact, lists in the same order | 5 of 6 in the first run, 6 of 6 after the expected answer of case 12 was corrected | `verification/oracle.md`, `verification/oracle-run.txt` |
 
