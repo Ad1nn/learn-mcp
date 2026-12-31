@@ -1,0 +1,7 @@
+match    1. get_sales_summary as first: oracle 649000, server 649000
+match    2. get_sales_summary as first: oracle 1250250, server 1250250
+match    4. get_sales_summary as first: oracle ["Canola Oil 5L","Basmati Rice 5kg","Black Tea 950g"], server ["Canola Oil 5L","Basmati Rice 5kg","Black Tea 950g"]
+match    7. get_sales_summary as first: oracle 7, server 7
+match    9. get_sales_summary as first: oracle 0, server 0
+match    12. list_orders as second: oracle "Customer not found. This company has no customers yet.", server "Customer not found. This company has no customers yet."
+6 of 6 match.
