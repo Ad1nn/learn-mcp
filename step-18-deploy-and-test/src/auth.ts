@@ -24,7 +24,7 @@ export function createAuth(env: Env) {
     // OAuth "issuer" that clients see.
     baseURL: env.BETTER_AUTH_URL,
     // Signs cookies and the sign-in links. A long random value, kept in .dev.vars
-    // locally and as a Wrangler secret in production, never in code.
+    // locally and as a Worker secret when deployed, never in code.
     secret: env.BETTER_AUTH_SECRET,
     // Better Auth talks to D1 directly: users, sessions, OAuth clients and tokens all live there.
     database: env.AUTH_DB,

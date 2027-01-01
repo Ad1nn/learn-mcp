@@ -1,7 +1,7 @@
 // Copies the demo company's sales into YOUR company, so your signed-in account sees them.
 //
-//   npm run db:seed-my-company -- <your company's ID> STEP18_OWNER_URL       a shared-tier company
-//   npm run db:seed-my-company -- <your company's ID> ENTERPRISE_OWNER_URL   the enterprise company
+//   npm run on -- staging seed-my-company <your company's ID> OWNER_URL       a shared-tier company
+//   npm run on -- staging seed-my-company <your company's ID> ENTERPRISE_OWNER_URL   the enterprise company
 //
 // Your company's ID is the id column of the organization table in the D1 sign-in database.
 // This is a script you run by hand, not a tool: no tool ever takes a company ID as input.
@@ -11,7 +11,7 @@ import { actAs, copyDemoSales, DEMO_COMPANY } from "./demo-copies.ts";
 
 const [orgId, variable] = process.argv.slice(2);
 if (!orgId || !variable || orgId === DEMO_COMPANY) {
-  console.error("Usage: npm run db:seed-my-company -- <your company's ID> STEP18_OWNER_URL | ENTERPRISE_OWNER_URL");
+  console.error("Usage: npm run on -- staging seed-my-company <your company's ID> OWNER_URL | ENTERPRISE_OWNER_URL");
   process.exit(1);
 }
 const target = databaseUrl(variable);

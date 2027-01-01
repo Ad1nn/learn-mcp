@@ -1,10 +1,10 @@
 import { registerAppResource, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/server";
 // Built by npm run build:widgets from widgets/. Each is one HTML file with its script and styles inside.
-import orderForm from "../dist/widgets/order-form/index.html";
-import ordersTable from "../dist/widgets/orders-table/index.html";
-import salesChart from "../dist/widgets/sales-chart/index.html";
-import taskStatus from "../dist/widgets/task-status/index.html";
+import orderForm from "../dist/widgets/order-form/index.html?raw";
+import ordersTable from "../dist/widgets/orders-table/index.html?raw";
+import salesChart from "../dist/widgets/sales-chart/index.html?raw";
+import taskStatus from "../dist/widgets/task-status/index.html?raw";
 
 // The address of each widget. A tool names one in _meta.ui.resourceUri; the app (Claude,
 // ChatGPT) then reads that resource, shows it in a locked frame and hands it the tool's result.

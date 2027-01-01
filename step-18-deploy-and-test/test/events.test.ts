@@ -15,7 +15,7 @@ import { callTool, rawRpc, rpc, type RpcBody } from "./mcp";
 // Events from the order that causes them to the app that receives them: real requests, real SQL
 // and the real queue. Only the internet is played by this file: DNS, and the apps' addresses.
 
-const QUEUE = "learn-mcp-step-18-events";
+const QUEUE = "learn-mcp-step-18-dev-events";
 const ORDER = "order.created";
 const TARGET = "sales.threshold_reached";
 const SECRET = `whsec_${btoa("a-secret-of-exactly-32-bytes-ok!")}`;

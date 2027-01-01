@@ -36,7 +36,7 @@ const COPIES: { table: string; read: string; write: string }[] = [
   },
   {
     table: "products",
-    // Not the embeddings: npm run embed makes those, once per company.
+    // Not the embeddings: scripts/embed.ts makes those, once per company.
     read: `SELECT c.name AS category, p.name, p.list_price, p.description
            FROM products p JOIN categories c ON c.org_id = p.org_id AND c.category_id = p.category_id
            WHERE p.org_id = $1 ORDER BY p.product_id`,

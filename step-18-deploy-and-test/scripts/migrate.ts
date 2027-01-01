@@ -1,6 +1,6 @@
 // Applies the numbered SQL files in db/migrations/ to EVERY tenant database, once each, in order.
 //
-//   npm run db:migrate                     every live database: the shared one and each dedicated one
+//   npm run on -- staging migrate          both databases of staging (or of production)
 //   npm run db:migrate -- TEST_OWNER_URL   only the database whose variable in .env you name
 //
 // It runs in Node.js on your computer, not in the Worker: changing the schema is a job

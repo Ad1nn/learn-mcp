@@ -2,9 +2,9 @@ import { ProtocolError, ProtocolErrorCode, type McpServer } from "@modelcontextp
 import { skillEntry, SkillsExtension, type SkillSource } from "@modelcontextprotocol/server/ext/skills";
 import { logProblem } from "./observe";
 import { getPlaybook, isEmpty, type Playbook } from "./playbook";
-import playbookTemplate from "./skills/company-playbook/SKILL.md";
-import reviewSkill from "./skills/monthly-sales-review/SKILL.md";
-import reviewTemplate from "./skills/monthly-sales-review/references/summary-template.md";
+import playbookTemplate from "./skills/company-playbook/SKILL.md?raw";
+import reviewSkill from "./skills/monthly-sales-review/SKILL.md?raw";
+import reviewTemplate from "./skills/monthly-sales-review/references/summary-template.md?raw";
 import type { TenantContext } from "./tenant";
 
 // Skills: playbooks the model loads when a task needs them. The SDK's SkillsExtension answers

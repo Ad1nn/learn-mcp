@@ -3,14 +3,16 @@
 // migrations work on an empty database.
 //
 // Wiping the wrong database would be a disaster, so there are two guards for each one:
-// 1. It must not be the same database as any live one.
+// 1. It must not be the same database as any live one, in staging or production.
 // 2. It must carry a marker, a schema with the name below. You add it once, on purpose, with:
 //    npm run db:allow-test-wipe. A database nobody marked is never wiped.
 // Both are checked for both databases before anything is dropped.
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseEnv } from "node:util";
 import pg from "pg";
-import { databaseUrl, sameDatabase } from "./database-url.ts";
+import { databaseUrl, ENVIRONMENTS, liveFile, sameDatabase } from "./database-url.ts";
 import { LIVE_OWNERS, TEST_OWNERS } from "./tenant-databases.ts";
 
 const MARKER = "tests_may_wipe_this_database";
@@ -27,10 +29,15 @@ async function withDatabase(variable: string, work: (db: pg.Client, host: string
   }
 }
 
-for (const variable of TEST_OWNERS) {
+for (const environment of ENVIRONMENTS) {
+  // GitHub's test jobs have no such file, and no way to reach a live database.
+  const file = join(import.meta.dirname, "..", liveFile(environment));
+  const addresses = existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {};
   for (const live of LIVE_OWNERS) {
-    if (process.env[live] && sameDatabase(databaseUrl(live), databaseUrl(variable))) {
-      throw new Error(`${variable} points at the same database as ${live}. Refusing to wipe it.`);
+    if (!addresses[live]) continue;
+    process.env[live] = addresses[live];
+    for (const variable of TEST_OWNERS) {
+      if (sameDatabase(databaseUrl(live), databaseUrl(variable))) throw new Error(`${variable} points at the ${environment} database ${live}. Refusing to wipe it.`);
     }
   }
 }

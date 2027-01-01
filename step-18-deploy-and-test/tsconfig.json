@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],
-    "module": "es2022",
+    "module": "esnext",
     "moduleResolution": "bundler",
     "strict": true,
     "noEmit": true,
@@ -10,7 +10,7 @@
     "skipLibCheck": true,
     // Node runs our scripts directly, and it needs the .ts in their imports.
     "allowImportingTsExtensions": true,
-    "types": ["./worker-configuration.d.ts", "node", "@cloudflare/vitest-plugin/types"]
+    "types": ["node", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts", "worker-configuration.d.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "*.config.ts", ".cloudflare/types"]
 }

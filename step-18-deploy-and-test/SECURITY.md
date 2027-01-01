@@ -99,13 +99,13 @@ After a leak, change the secret first and look for the cause afterwards. Never p
 
 | Secret | Where it is | How to change it | What people notice |
 | --- | --- | --- | --- |
-| `CONFIRMATION_SECRET` | Wrangler secret, `.dev.vars` | `npx wrangler secret put CONFIRMATION_SECRET` with a new random value of at least 32 bytes | Open questions must be asked again |
-| `BETTER_AUTH_SECRET` | Wrangler secret, `.dev.vars` | Put a new value the same way. Then empty the D1 tables `jwks` and `session`: the signing keys are encrypted with the old secret, so the server can't read them any more, and makes a new one | Everyone signs in again, and apps get a new token |
+| `CONFIRMATION_SECRET` | Cloudflare secret, `.dev.vars` | `npx cf workers secrets update CONFIRMATION_SECRET --worker <name>` with a new random value of at least 32 bytes | Open questions must be asked again |
+| `BETTER_AUTH_SECRET` | Cloudflare secret, `.dev.vars` | Put a new value the same way. Then empty the D1 tables `jwks` and `session`: the signing keys are encrypted with the old secret, so the server can't read them any more, and makes a new one | Everyone signs in again, and apps get a new token |
 | Token signing key | D1, table `jwks`, encrypted | Empty the table. The server makes a new key at the next token | Apps refresh their token |
 | Database password of `sales_connector` | Hyperdrive configs, `.env` | `npm run db:connector-password` sets a new one. Then update both Hyperdrive configs with it | Errors for the short time between the two |
 | Owner's password of Neon | `.env` only, never in the Worker | Reset it in the Neon console, then update `.env` | Nothing |
 | `WORKERS_AI_API_TOKEN` | `.env` only | Delete it in the Cloudflare dashboard and make a new one | Nothing |
-| Wrangler login | This computer | `npx wrangler logout`, and remove the session in the Cloudflare dashboard | Nothing |
+| Cloudflare login (`cf`) | This computer | `npx cf auth logout`, and remove the session in the Cloudflare dashboard | Nothing |
 | Webhook secrets | The person's `UserState` object | The app chooses a new one when it renews its subscription. Both work for 10 minutes | Nothing |
 | A person's access | D1 | Remove the member: it works on their next call, though their token is still valid | That person is out |
 

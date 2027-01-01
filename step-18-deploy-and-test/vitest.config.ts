@@ -2,9 +2,9 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { defineConfig } from "vitest/config";
-import { localVariable, TENANT_DATABASES } from "./scripts/tenant-databases";
+import { localVariable, TENANT_DATABASES } from "./scripts/tenant-databases.ts";
 
-// Runs the tests inside the real Workers runtime (workerd), using our wrangler config.
+// Runs the tests inside the real Workers runtime (workerd), using cloudflare.config.ts.
 export default defineConfig(async () => {
   // Read the D1 migrations here (in Node.js) and hand them to the tests, which apply
   // them to a fresh local D1 before they run (test/apply-migrations.ts).
@@ -27,7 +27,7 @@ export default defineConfig(async () => {
   return {
     plugins: [
       cloudflareTest({
-        wrangler: { configPath: "./wrangler.jsonc" },
+        config: true,
         // No calls to Cloudflare from a test: no login needed, and nothing used up.
         remoteBindings: false,
         miniflare: {
@@ -41,7 +41,7 @@ export default defineConfig(async () => {
             // Tests call the Worker at http://localhost, so that is its address here.
             BETTER_AUTH_URL: "http://localhost",
             // A fixed, throwaway value for tests only. The real secret is in .dev.vars
-            // locally and in a Wrangler secret in production.
+            // locally and a Worker secret when deployed.
             BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0123456789",
             CONFIRMATION_SECRET: "another-test-only-secret-for-confirmations-0123456789",
           },

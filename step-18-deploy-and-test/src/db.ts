@@ -7,7 +7,7 @@ import type { TenantContext } from "./tenant";
 // a connection or name a database. Tools call forTenant(ctx, ...) and never learn which
 // database answered.
 //
-// Each name below is a Hyperdrive binding in wrangler.jsonc: Cloudflare's pool of open
+// Each name below is a Hyperdrive binding in cloudflare.config.ts: Cloudflare's pool of open
 // connections to one Neon database, signed in as sales_connector.
 // - HYPERDRIVE: the shared database, where many small companies live side by side.
 // - HYPERDRIVE_ENTERPRISE: one large company's own database.

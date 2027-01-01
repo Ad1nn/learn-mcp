@@ -1,0 +1,186 @@
+# From a push to production (step-18-deploy-and-test/plan.md):
+#
+#   checks -> staging -> gate -> a person approves -> production
+#
+# The checks need no secrets: each job has two throwaway databases of its own. Only the two deploy
+# jobs can use the Cloudflare token, which is kept in the GitHub environments "Staging" and
+# "Production". GitHub never holds a database password: migrations run from Adan's computer.
+name: step-18 release
+on:
+  push:
+    # Work on another step must not deploy this one again.
+    paths: ["step-18-deploy-and-test/**", ".github/workflows/step-18-release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CF_SEND_TELEMETRY: "false"
+defaults:
+  run:
+    shell: bash
+    working-directory: step-18-deploy-and-test
+jobs:
+  code:
+    name: types, architecture, search
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          # Not a secret: this database exists only while the job runs.
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_OWNER_URL: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      # First, because it takes a second and needs nothing installed.
+      - run: bash scripts/check-architecture.sh
+      - run: bash scripts/check-architecture.test.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      # Writes the types of our bindings. It reads only our config, without signing in to Cloudflare.
+      - run: npx cf workers types
+      - run: npx tsc
+      - run: npx tsc -p widgets
+      - run: node scripts/migrate.ts TEST_OWNER_URL
+      - run: npm run eval:retrieval -- --test
+
+  tests:
+    name: tests ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # One failing part doesn't stop the others, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        # Vitest deals the test files out over the parts, so a new file can't be forgotten.
+        part: [1, 2, 3, 4]
+    services:
+      # Two servers and not two databases in one: a password belongs to a whole server, and each of
+      # the two databases gets its own.
+      shared:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      enterprise:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5434:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run build:widgets
+      - name: Set up the two test databases
+        run: |
+          # An owner like Neon's: it owns the database but is no superuser. A superuser passes every
+          # permission check, so the tests about what the owner may not do would mean nothing.
+          for port in 5433 5434; do
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/postgres" \
+              -c "CREATE ROLE neondb_owner LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'throwaway'" \
+              -c "CREATE DATABASE stockroom_test OWNER neondb_owner"
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/stockroom_test" -c "CREATE EXTENSION vector"
+          done
+          {
+            echo "TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5433/stockroom_test"
+            echo "ENTERPRISE_TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5434/stockroom_test"
+          } > .env
+          npm run db:allow-test-wipe
+          node --env-file=.env scripts/reset-test-db.ts
+          npm run db:connector-password -- shared-test
+          npm run db:connector-password -- enterprise-test
+      - run: npx vitest run --shard=${{ matrix.part }}/4
+
+  staging:
+    name: deploy to staging
+    needs: [code, tests]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: Staging
+      url: https://learn-mcp-step-18-staging.farooqbutt321123.workers.dev/mcp
+    # One deploy at a time, and never stopped halfway.
+    concurrency: { group: step-18-staging, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run build:widgets
+      # Build once, then deploy exactly that build.
+      - run: npx cf build --mode staging
+      - run: node scripts/release.ts staging --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 907228fdc08ec3bed7d9e531b0371c46
+      - run: node scripts/smoke.ts staging
+
+  gate:
+    name: release gate
+    needs: staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      state: ${{ steps.gate.outputs.state }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+      # Reads verification/staging.json. Without results the run ends here, and that is no failure.
+      - id: gate
+        run: node scripts/gate.ts
+
+  production:
+    name: deploy to production
+    needs: gate
+    if: needs.gate.outputs.state == 'ready'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # This environment asks for Adan's approval before the job starts (Settings, Environments).
+    environment:
+      name: Production
+      url: https://learn-mcp-step-18.farooqbutt321123.workers.dev/mcp
+    concurrency: { group: step-18-production, cancel-in-progress: false }
+    steps:
+      # An approval can come days later. By then an older run must not put old code back.
+      - name: Is this still the newest commit?
+        working-directory: .
+        run: |
+          newest=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)
+          test -n "$newest"
+          if [ "$newest" != "${{ github.sha }}" ]; then echo "main has moved on. Approve the newest run instead."; exit 1; fi
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - run: npm run build:widgets
+      # Build once, then deploy exactly that build.
+      - run: npx cf build --mode production
+      - run: node scripts/release.ts production --prebuilt
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 907228fdc08ec3bed7d9e531b0371c46
+      - run: node scripts/smoke.ts production

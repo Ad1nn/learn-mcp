@@ -1,8 +1,8 @@
 // Gets an access token for the checks against the live server, the way any desktop app does it:
 // you sign in and press Allow in your own browser. This script never sees your password.
 //
-//   npm run live:sign-in -- first     your first test user
-//   npm run live:sign-in -- second    your second test user, in a private window
+//   npm run on -- staging sign-in first     your first test user
+//   npm run on -- staging sign-in second    your second test user, in a private window
 //
 // It asks for sales:read only, so a token taken from .env could read and change nothing. It lasts
 // an hour, is saved in .env (never committed) and is never printed.
@@ -14,7 +14,7 @@ import { liveUrl, PEOPLE, type Person } from "./live-mcp.ts";
 
 const person = process.argv[2] as Person;
 if (!(person in PEOPLE)) {
-  console.error("Usage: npm run live:sign-in -- first | second");
+  console.error("Usage: npm run on -- staging sign-in first | second");
   process.exit(1);
 }
 const resource = liveUrl();
@@ -64,4 +64,4 @@ const answer = await fetch(`${auth}/token`, {
 });
 if (!answer.ok) throw new Error(`The token request answered ${answer.status}`);
 saveToEnvFile(PEOPLE[person], ((await answer.json()) as { access_token: string }).access_token);
-console.log(`Saved in .env as ${PEOPLE[person]}. It works for one hour.`);
+console.log(`Saved as ${PEOPLE[person]}. It works for one hour.`);

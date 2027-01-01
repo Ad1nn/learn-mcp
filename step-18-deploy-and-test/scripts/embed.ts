@@ -1,8 +1,8 @@
 // Loads one set of sample policies into a company, and embeds its product descriptions. It uses
-// the real model. Run it again after changing a policy file: it replaces what was there.
+// the real model. For a company without products, add --policies-only at the end. Run it again after changing a policy file: it replaces what was there.
 //
-//   npm run embed -- <company ID> retailer ENTERPRISE_OWNER_URL
-//   npm run embed -- <company ID> small STEP18_OWNER_URL
+//   npm run on -- staging embed <company ID> retailer ENTERPRISE_OWNER_URL
+//   npm run on -- staging embed <company ID> small OWNER_URL
 import pg from "pg";
 import { toVector } from "../src/embeddings.ts";
 import { embedRules, saveDocument } from "../src/policies.ts";
@@ -11,10 +11,10 @@ import { actAs } from "./demo-copies.ts";
 import { POLICY_SETS, readPolicies } from "./policy-files.ts";
 import { workersAi } from "./workers-ai.ts";
 
-const [orgId, setName, variable] = process.argv.slice(2);
+const [orgId, setName, variable, policiesOnly] = process.argv.slice(2);
 const set = POLICY_SETS.find((name) => name === setName);
 if (!orgId || !set || !variable) {
-  console.error(`Usage: npm run embed -- <company ID> ${POLICY_SETS.join("|")} STEP18_OWNER_URL|ENTERPRISE_OWNER_URL`);
+  console.error(`Usage: npm run on -- staging embed <company ID> ${POLICY_SETS.join("|")} OWNER_URL|ENTERPRISE_OWNER_URL`);
   process.exit(1);
 }
 
@@ -33,12 +33,12 @@ try {
     "SELECT product_id AS id, description FROM products WHERE org_id = $1 AND description IS NOT NULL ORDER BY product_id LIMIT 100", [orgId],
   );
   // A mistyped company ID would otherwise load policies that nobody can ever see.
-  if (products.length === 0) throw new Error("This company has no products here. Check the company ID and the database, and run npm run db:seed-my-company first.");
+  if (products.length === 0 && policiesOnly !== "--policies-only") throw new Error("This company has no products here. Check the company ID and the database, and run seed-my-company first.");
   for (const { doc, vectors } of documents) {
     const { replaced } = await saveDocument(db, { orgId, userId: "embed-script" }, doc, vectors, embedder.model);
     console.log(`  ${doc.file}: ${doc.rules.length} rules${replaced ? ", replacing the old version" : ""}`);
   }
-  const vectors = await embedder.embed(products.map((p) => p.description));
+  const vectors = products.length > 0 ? await embedder.embed(products.map((p) => p.description)) : [];
   await db.query(
     `UPDATE products p SET description_embedding = r.embedding::vector, description_model = $2
      FROM jsonb_to_recordset($3::jsonb) AS r (id integer, embedding text) WHERE p.org_id = $1 AND p.product_id = r.id`,

@@ -248,7 +248,7 @@ export async function consumeImports(batch: MessageBatch): Promise<void> {
         }
         // Bad rows never get here: they are saved as failures. What is left is mostly temporary,
         // such as a database that is asleep, so wait a little longer before each new try. After
-        // max_retries (wrangler.jsonc) Cloudflare moves the message to the dead-letter queue.
+        // maxRetries (cloudflare.config.ts) Cloudflare moves the message to the dead-letter queue.
         logProblem("An import message failed", error, { attempt: message.attempts });
         message.retry({ delaySeconds: deadLetters ? 300 : 10 * 2 ** Math.min(message.attempts - 1, 5) });
         return "retry";

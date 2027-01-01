@@ -2,7 +2,7 @@
 //   npx auth generate --config scripts/auth-schema.ts --output migrations/<file>.sql
 // The CLI runs in Node.js, where there is no D1, so we hand it an empty in-memory
 // SQLite database (the same SQL dialect as D1). It compares our config with that empty
-// database and writes the CREATE TABLE statements we then apply to D1 with Wrangler.
+// database and writes the CREATE TABLE statements we then apply to D1 with cf.
 import { DatabaseSync } from "node:sqlite";
 import { createAuth } from "../src/auth";
 

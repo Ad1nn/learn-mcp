@@ -1,7 +1,7 @@
 // Moves a company to the enterprise tier: from its next request on, its data is in the
 // dedicated database. Run by the platform operator (you), never by a tool.
 //
-//   npm run tenant:enterprise -- <company ID>
+//   npm run on -- staging make-enterprise <company ID>
 //
 // It moves no data. So it refuses a company that already has some in the shared database:
 // those rows would seem to vanish. Do this right after the company is created.
@@ -11,11 +11,11 @@ import { actAs } from "./demo-copies.ts";
 
 const orgId = process.argv[2];
 if (!orgId) {
-  console.error("Usage: npm run tenant:enterprise -- <company ID>");
+  console.error("Usage: npm run on -- staging make-enterprise <company ID>");
   process.exit(1);
 }
 // The shared database: the only one whose tenants table is read.
-const target = databaseUrl("STEP18_OWNER_URL");
+const target = databaseUrl("OWNER_URL");
 const db = new pg.Client({ connectionString: target.toString() });
 db.on("error", (error) => console.error("Neon connection error:", error.message));
 await db.connect();

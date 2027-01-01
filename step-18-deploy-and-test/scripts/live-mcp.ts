@@ -1,5 +1,5 @@
 // Talks to the DEPLOYED server over MCP, for the scripts that check it from outside
-// (run-evals.ts and compare-oracle.ts). The access tokens are in .env, saved there by sign-in.ts.
+// (run-evals.ts and compare-oracle.ts). The access tokens are in the environment's file, saved there by sign-in.ts.
 
 // Which people the scripts can act as, and the variable that holds each one's token.
 export const PEOPLE = { first: "LIVE_TOKEN_FIRST", second: "LIVE_TOKEN_SECOND" } as const;
@@ -7,13 +7,13 @@ export type Person = keyof typeof PEOPLE;
 
 export function liveUrl(): string {
   const url = process.env.LIVE_MCP_URL;
-  if (!url) throw new Error("LIVE_MCP_URL is not set in .env. It is the live address, ending in /mcp.");
+  if (!url) throw new Error("LIVE_MCP_URL is not set. It is the live address, ending in /mcp.");
   return url;
 }
 
 export function tokenOf(person: Person): string {
   const token = process.env[PEOPLE[person]];
-  if (!token) throw new Error(`${PEOPLE[person]} is empty. Run: npm run live:sign-in -- ${person}`);
+  if (!token) throw new Error(`${PEOPLE[person]} is empty. Run: npm run on -- <environment> sign-in ${person}`);
   return token;
 }
 
@@ -42,7 +42,7 @@ export async function liveRpc<T>(person: Person, method: string, params: Record<
     }),
     signal: AbortSignal.timeout(30_000),
   });
-  if (response.status === 401) throw new Error(`The token has run out (they last an hour). Run: npm run live:sign-in -- ${person}`);
+  if (response.status === 401) throw new Error(`The token has run out (they last an hour). Run: npm run on -- <environment> sign-in ${person}`);
   if (!response.ok) throw new Error(`${method} answered ${response.status}`);
   const body = (await response.json()) as { result?: T; error?: { message: string } };
   if (body.error) throw new Error(`${method}: ${body.error.message}`);

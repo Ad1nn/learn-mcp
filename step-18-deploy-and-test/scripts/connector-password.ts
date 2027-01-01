@@ -1,7 +1,8 @@
 // Gives the role sales_connector a new random password in one database, and saves the
-// connector's address in .env. Nothing is printed. Run it after the migrations.
+// connector's address in .env, or in the environment's own file. Nothing is printed. Run it after the migrations.
 //
-//   npm run db:connector-password -- shared | enterprise | shared-test | enterprise-test
+//   npm run db:connector-password -- shared-test | enterprise-test
+//   npm run on -- staging connector-password shared | enterprise
 //
 // Each database gets its own password, so the test one can't open the live one, and the shared
 // one can't open the enterprise company's. After changing a live password, Hyperdrive needs the
@@ -39,4 +40,4 @@ try {
 url.username = "sales_connector";
 url.password = password;
 for (const variable of target.saveAs) saveToEnvFile(variable, url.toString());
-console.log(`New password set for sales_connector on ${url.hostname}, and saved in .env as ${target.saveAs.join(" and ")}.`);
+console.log(`New password set for sales_connector on ${url.hostname}, and saved as ${target.saveAs.join(" and ")}.`);

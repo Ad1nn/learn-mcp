@@ -6,7 +6,7 @@ The server tells its operators three things: **logs** (what happened), **traces*
 
 | What | Where | Good for |
 | --- | --- | --- |
-| Live logs | `npx wrangler tail --format pretty` | Watching while you try something |
+| Live logs | `npx cf observability tail --worker learn-mcp-step-18` (staging: `learn-mcp-step-18-staging`) | Watching while you try something |
 | Kept logs | Cloudflare dashboard: Workers & Pages, `learn-mcp-step-18`, **Observability** | Finding a call from earlier, and counting by field |
 | Traces | Same page, **Traces** | Seeing which part of a request was slow |
 | Requests, errors, CPU time | Same Worker, **Metrics** | Is it one call, or all of them? |
@@ -70,5 +70,5 @@ A Worker's clock only moves when it waits for something. A span of 0 ms means "n
 ## Limits
 
 - Cloudflare keeps logs and traces only for some days, depending on the plan. The audit log stays.
-- Everything is recorded now (`head_sampling_rate: 1` in `wrangler.jsonc`). With real traffic, keep a part of the traces.
+- Everything is recorded now (`headSamplingRate: 1` in `cloudflare.config.ts`). With real traffic, keep a part of the traces.
 - Nobody is woken up. There is no alert yet when `failed` rises.

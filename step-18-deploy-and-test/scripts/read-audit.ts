@@ -1,17 +1,17 @@
 // Lists which tools were called on the live server in a period, from the audit log. For the manual
 // eval pass: type the prompts in order, then see which tool Claude chose for each.
 //
-//   npm run evals:manual -- "2027-01-02 14:00" "2027-01-02 15:00" [ENTERPRISE_OWNER_URL]
+//   npm run on -- staging read-audit "2027-01-02 14:00" "2027-01-02 15:00" [ENTERPRISE_OWNER_URL]
 //
 // The times are this computer's. It reads as the owner, because the server itself can't read its log.
 import pg from "pg";
 import { databaseUrl } from "./database-url.ts";
 
-const [from, to, variable = "STEP18_OWNER_URL"] = process.argv.slice(2);
+const [from, to, variable = "OWNER_URL"] = process.argv.slice(2);
 const start = new Date(from ?? "");
 const end = new Date(to ?? "");
 if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-  console.error('Usage: npm run evals:manual -- "2027-01-02 14:00" "2027-01-02 15:00" [ENTERPRISE_OWNER_URL]');
+  console.error('Usage: npm run on -- staging read-audit "2027-01-02 14:00" "2027-01-02 15:00" [ENTERPRISE_OWNER_URL]');
   process.exit(1);
 }
 const db = new pg.Client({ connectionString: databaseUrl(variable).toString() });

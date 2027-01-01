@@ -308,7 +308,9 @@ const STILL_SUBMITTING =
 // The signed-in person's own object. The name comes from the verified token (ctx), never from
 // a tool's input: whoever chooses the name chooses whose notebook is opened.
 export function userState(ctx: Pick<TenantContext, "orgId" | "userId">): DurableObjectStub<UserState> {
-  return env.USER_STATE.getByName(tenantObjectName(ctx));
+  // The generated types know the binding but not its class, so we name the class here.
+  const objects = env.USER_STATE as unknown as DurableObjectNamespace<UserState>;
+  return objects.getByName(tenantObjectName(ctx));
 }
 
 // Every write goes through this: tools that ask first do it in askFirst (confirm.ts), the others in

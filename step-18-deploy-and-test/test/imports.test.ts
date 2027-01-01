@@ -12,7 +12,7 @@ import { callTool, type ToolResult } from "./mcp";
 // The background half, with real SQL. Most tests hand messages to the consumer themselves, so
 // they decide what arrives, how often and in which order. The last part uses the real queue.
 
-const QUEUE = "learn-mcp-step-18-order-imports";
+const QUEUE = "learn-mcp-step-18-dev-order-imports";
 const HEADER = "order_date,customer,product,quantity,unit_price";
 
 let ann: SignedIn; // Her company is SMALL.

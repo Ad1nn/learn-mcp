@@ -1,11 +1,13 @@
 // Asks the live server the questions of verification/oracle.json as the two test users, and compares
-// each answer with the one worked out by hand. It changes nothing, on the server or in the files.
+// each answer with the one worked out by hand. It changes nothing on the server. A result
+// from staging is recorded for the release gate.
 //
-//   npm run verify:oracle
+//   npm run on -- staging compare-oracle
 //
-// It needs LIVE_MCP_URL in .env and a fresh token for each user (npm run live:sign-in).
+// It needs LIVE_MCP_URL and a fresh token for each user (npm run on -- staging sign-in first).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { record } from "./evidence.ts";
 import { callLiveTool } from "./live-mcp.ts";
 import { matches, pick, type OracleCase } from "./oracle-check.ts";
 
@@ -28,6 +30,7 @@ for (const { id, as, tool, args, pick: path, answer } of cases) {
   console.log(`${ok ? "match   " : "MISMATCH"} ${id}. ${tool} as ${as}: oracle ${JSON.stringify(answer)}, server ${result.isError && !refusal ? "an error" : JSON.stringify(given)}`);
 }
 console.log(`${cases.length - wrong} of ${cases.length} match.`);
+record({ oracle: { matched: cases.length - wrong, of: cases.length, at: new Date().toISOString() } });
 if (wrong > 0) {
   console.log("Decide first whether the oracle or the code is wrong. Don't change either before that.");
   process.exitCode = 1;

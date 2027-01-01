@@ -1,7 +1,7 @@
 // Does Claude pick the right tool? It asks the 30 prompts of evals/tool-choice.json.
 //
-//   npm run evals              both parts
-//   npm run evals -- choice    only part 1
+//   npm run on -- staging run-evals              both parts
+//   npm run on -- staging run-evals choice    only part 1
 //
 // Part 1, choice: Claude gets the tool definitions of the live server and says which one it would
 //   call. Nothing is run, so prompts that would write something are safe here.
@@ -9,7 +9,7 @@
 //   that Anthropic really calls it. Only the read-only tools are switched on.
 //
 // It needs ANTHROPIC_API_KEY in .env and costs a little on every run. It also needs LIVE_MCP_URL and
-// a token in .env (npm run live:sign-in -- first). The results go to evals/results/.
+// a token (npm run on -- staging sign-in first). The results go to evals/results/.
 import Anthropic from "@anthropic-ai/sdk";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

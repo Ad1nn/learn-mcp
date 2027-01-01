@@ -22,7 +22,7 @@ import { registerSkills } from "./skills";
 import { registerWidgets } from "./widgets";
 import { refusal, resolveTenant, tenantFromAuthInfo, tenantObjectName, toAuthInfo } from "./tenant";
 
-// Cloudflare finds the Durable Object class among this file's exports (wrangler.jsonc names it).
+// Cloudflare finds the Durable Object class among this file's exports (cloudflare.config.ts names it).
 export { UserState } from "./user-state";
 // And the Workflow class.
 export { GenerateSalesReport } from "./report-workflow";
@@ -124,7 +124,7 @@ export default {
     else await consumeImports(batch);
   },
 
-  // And this once an hour (wrangler.jsonc).
+  // And this once an hour (cloudflare.config.ts).
   async scheduled() {
     await sweepEvents();
   },
