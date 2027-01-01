@@ -18,6 +18,7 @@
     "explain:search": "node --env-file=.env scripts/explain-search.ts",
     "build": "npm run build:widgets && cf build",
     "on": "node scripts/on.ts",
+    "traffic": "node scripts/traffic.ts",
     "release": "npm run build:widgets && node scripts/release.ts",
     "deploy:staging": "npm run release -- staging",
     "deploy:production": "npm run release -- production"

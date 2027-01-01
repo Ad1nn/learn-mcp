@@ -3,6 +3,7 @@
 //   npm run release -- staging               build and deploy
 //   npm run release -- staging --prebuilt    deploy exactly what "cf build" left behind
 //   npm run release -- staging --dry-run     stop before anything is uploaded
+//   npm run release -- production --share=10   only 10% of the requests get the new version
 //
 // The first deploy of an environment also makes its two secrets: long random values that go
 // straight to Cloudflare and are never shown or kept. Later deploys leave them as they are.
@@ -15,8 +16,10 @@ import { ENVIRONMENTS } from "./database-url.ts";
 
 const SECRETS = ["BETTER_AUTH_SECRET", "CONFIRMATION_SECRET"];
 const [environment = "", ...options] = process.argv.slice(2);
-if (!ENVIRONMENTS.includes(environment) || options.some((o) => o !== "--prebuilt" && o !== "--dry-run")) {
-  console.error(`Usage: npm run release -- ${ENVIRONMENTS.join("|")} [--prebuilt] [--dry-run]`);
+const given = options.find((o) => o.startsWith("--share="));
+const share = given === undefined ? 100 : Number(given.slice("--share=".length));
+if (!ENVIRONMENTS.includes(environment) || options.some((o) => o !== "--prebuilt" && o !== "--dry-run" && o !== given) || !Number.isInteger(share) || share < 1 || share > 100) {
+  console.error(`Usage: npm run release -- ${ENVIRONMENTS.join("|")} [--prebuilt] [--dry-run] [--share=<1-100>]`);
   process.exit(1);
 }
 const worker = environment === "staging" ? "learn-mcp-step-18-staging" : "learn-mcp-step-18";
@@ -38,6 +41,7 @@ function missingSecrets(): string[] {
 }
 
 const missing = missingSecrets();
+if (share < 100 && missing.length > 0) throw new Error("The first release has no earlier version to share the requests with. Leave --share out.");
 const folder = mkdtempSync(join(tmpdir(), "release-"));
 try {
   const secrets = join(folder, "secrets.json");
@@ -48,12 +52,16 @@ try {
   // Says in Cloudflare which commit is running. A deploy with unsaved changes says so.
   const commit = git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain", "--", ".") ? " with uncommitted changes" : "");
   const result = spawnSync(process.execPath, [
-    program, "deploy", "--mode", environment, "--message", `commit ${commit}`,
-    // A missing database must stop the deploy, not be replaced by a new, empty one.
-    "--no-provision",
-    ...(missing.length > 0 ? ["--secrets-file", secrets] : []), ...options,
+    // "versions create" uploads the code without giving it any requests. It changes no queue,
+    // schedule or Durable Object class, so a release that does must go out to everybody at once.
+    program, ...(share < 100 ? ["workers", "versions", "create"] : ["deploy", "--no-provision"]), "--mode", environment, "--message", `commit ${commit}`,
+    // --no-provision: a missing database must stop the deploy, not be replaced by a new, empty one.
+    ...(missing.length > 0 ? ["--secrets-file", secrets] : []), ...options.filter((o) => o !== given),
   ], { cwd: root, stdio: "inherit" });
   process.exitCode = result.status ?? 1;
+  if (result.status === 0 && share < 100 && !options.includes("--dry-run")) {
+    process.exitCode = spawnSync(process.execPath, [join(root, "scripts", "traffic.ts"), environment, "split", String(share)], { cwd: root, stdio: "inherit" }).status ?? 1;
+  }
 } finally {
   rmSync(folder, { recursive: true, force: true });
 }

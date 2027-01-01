@@ -1,8 +1,8 @@
 {
   "note": "answer stays null until Adan has worked it out without the server. pick says where the answer is in the tool's structured result.",
   "cases": [
-    { "id": 1, "as": "first", "tool": "get_sales_summary", "args": { "by": "month", "from": "2026-01-01", "to": "2026-06-30" }, "pick": "total.revenue", "answer": 649000 },
-    { "id": 2, "as": "first", "tool": "get_sales_summary", "args": { "by": "month" }, "pick": "total.revenue", "answer": 1250250 },
+    { "id": 1, "as": "first", "tool": "get_sales_summary", "args": { "by": "month", "from": "2026-01-01", "to": "2026-06-30" }, "pick": "total.revenue", "answer": 653860 },
+    { "id": 2, "as": "first", "tool": "get_sales_summary", "args": { "by": "month" }, "pick": "total.revenue", "answer": 1256580 },
     { "id": 4, "as": "first", "tool": "get_sales_summary", "args": { "by": "product", "limit": 3 }, "pick": "rows.*.label", "answer": ["Canola Oil 5L", "Basmati Rice 5kg", "Black Tea 950g"] },
     { "id": 7, "as": "first", "tool": "get_sales_summary", "args": { "by": "month", "from": "2026-01-01", "to": "2026-01-31" }, "pick": "total.orders", "answer": 7 },
     { "id": 9, "as": "first", "tool": "get_sales_summary", "args": { "by": "month", "from": "2024-01-01", "to": "2024-12-31" }, "pick": "total.revenue", "answer": 0 },

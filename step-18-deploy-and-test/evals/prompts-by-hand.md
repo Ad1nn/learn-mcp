@@ -1,6 +1,6 @@
 # The 30 prompts, for the pass by hand
 
-One new chat for each prompt, in this order, with only the step 18 connector (Retailer) switched on. Decline when Claude asks you to confirm.
+One new chat for each prompt, in this order, with only the connector of the environment you test (for a release: staging, as Retailer) switched on. Decline when Claude asks you to confirm.
 
 **1.** Look whether the orders table opens.
 

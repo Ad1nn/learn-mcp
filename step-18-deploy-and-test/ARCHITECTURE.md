@@ -2,7 +2,7 @@
 
 Coding agents write most of this code, and nobody reads every line of every change. So the shape of the server is fixed here: a few boundaries that every change must respect. If they hold, a mistake inside one file can't open one company's data to another.
 
-`scripts/check-architecture.sh` checks what a text search can check. GitHub runs it on every push (`.github/workflows/step-18-checks.yml`), and a crossing fails the push.
+`scripts/check-architecture.sh` checks what a text search can check. GitHub runs it on every push (`.github/workflows/step-18-release.yml`), and a crossing fails the push.
 
 ## Where things live
 

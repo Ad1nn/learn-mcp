@@ -1,8 +1,8 @@
 # The oracle: answers worked out without the server
 
-Each answer below comes from Adan's own SQL on the `step-17` Neon branch, or from a spreadsheet of the seed rows. None of them comes from the server or its code. Claude gave query frames and hints, wrote the query for case 12, and never saw or gave an answer before Adan did. `npm run verify:oracle` compares them with what the live tools answer. The questions, with the tool calls, are in `oracle.json`.
+Each answer below comes from Adan's own SQL on the `step-17` Neon branch, or from a spreadsheet of the seed rows. None of them comes from the server or its code. Claude gave query frames and hints, wrote the query for case 12, and never saw or gave an answer before Adan did. `npm run on -- staging compare-oracle` compares them with what the live tools answer. The questions, with the tool calls, are in `oracle.json`.
 
-Status: first run on 2026-12-31 at 16:38 (Karachi time): 5 of 6 matched.
+Status: on step 17, the first run on 2026-12-31 at 16:38 (Karachi time) matched 5 of 6. For staging, two answers were adjusted on 2027-01-01 (see the end).
 
 ## Match rule
 
@@ -13,6 +13,8 @@ Money agrees to the paisa, counts agree exactly, and lists have the same names i
 Adan's own browser on claude.ai. Claude in Chrome was the plan, but the extension was not connected, so Adan took the pictures and Claude read them.
 
 ## Cases
+
+This is the step 17 table, as Adan worked it out. Cases 1 and 2 have other answers on staging.
 
 | # | Question | Kind | How I worked it out | My answer |
 | --- | --- | --- | --- | --- |
@@ -28,3 +30,22 @@ Claude suggested 12 questions. Adan kept these 6, because they cover all five ki
 ## The mismatch, and the decision
 
 Case 12 did not match in the first run. The expected answer was an empty list, and the server refused with "Customer not found. This company has no customers yet." Nothing of Retailer's was shown. **Adan decided that the server is right**, and the expected answer was changed. The message helps someone who mistyped a name, while an empty list would look like "this customer has no orders". The server's code was not changed.
+
+## Staging has other orders, so two answers changed
+
+The first run on staging (2027-01-01, 13:22) matched 5 of 6. Case 2 was PKR 240 lower than Adan's answer. The server was right: step 17's Retailer has one order that a user made by hand (`SO-1118`, PKR 240), and staging never had it.
+
+Later that day, the 30 prompts saved three test orders on staging. **Adan decided to keep them** and to change the two answers they touch:
+
+| Order on staging | Date | Total |
+| --- | --- | --- |
+| `SO-1118`, Lahore Traders | 2027-01-01 | 1,710 |
+| `SO-1119`, Karachi Foods | 2026-03-02 | 1,360 |
+| `SO-1120`, Multan Mills | 2026-03-03 | 3,500 |
+
+| Case | Step 17 | On staging | How |
+| --- | --- | --- | --- |
+| 1 | 649,000 | 653,860 | plus the two orders of March 2026 |
+| 2 | 1,250,250 | 1,256,580 | minus the order of 240 that only step 17 has, plus all three |
+
+**These two are weaker evidence than the others.** Claude worked them out from Adan's answers, after seeing the server's numbers, and read the totals of the three orders from the database. Adan did not run the queries again. The pictures in `browser/` were taken before the three orders, so they show the older totals.
