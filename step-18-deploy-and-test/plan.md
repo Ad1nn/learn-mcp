@@ -76,6 +76,10 @@ Step 19 fills Hyperdrive and cron, so step 20 needs another account. Steps 1 to 
 3. Approve the sign-in of `cf` in the browser, commit and push. Say yes to the first deploy of each environment, and approve each production release in GitHub.
 4. Sign in as the test users, run the test plan in Claude, approve `REVIEW.md`, and record the defence.
 
+## Changed during the release
+
+The first deploy of production ran from this computer and not from GitHub. Cloudflare refused GitHub's key (403), most likely because its rights allow changing a Worker but not creating one. Adan approved this way, for the same commit that had passed the gate. Later releases go through GitHub.
+
 ## What this plan does not cover
 
 - ChatGPT is not tested, because it needs a paid plan. That checklist item stays open.

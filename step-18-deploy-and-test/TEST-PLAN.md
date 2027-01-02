@@ -34,3 +34,4 @@ Automated tests call the tools directly. This plan checks what a customer sees i
 | Date | Environment | App | Result | Notes |
 | --- | --- | --- | --- | --- |
 | 2027-01-01 | Staging, `dac305f` | Claude | 30 of 30 prompts, 4 of 4 views | Two prompts at the second try |
+| 2027-01-02 | Production, `11a292e` | Claude | All 14 prompts called the expected tool | Read from the audit log. The tools that change something asked first. Removing the guest was refused, as expected. Adan reported nothing wrong. Whether a staging account is refused was not noted |

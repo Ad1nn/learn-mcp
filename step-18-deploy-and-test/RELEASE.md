@@ -26,6 +26,8 @@ Needed again whenever the server's code changed. Changing only documents keeps t
 - [ ] Adan approves the release on GitHub, and `node scripts/smoke.ts production` passes
 - [ ] The commit gets a tag with the version number, and the changelog its date
 
+**A brand-new Worker** has to be created once from this computer, after the same gate: `npm run release -- production`. GitHub's key may change a Worker but not create one, and it should stay that way, because more rights would also let it delete one.
+
 **A risky change goes out in parts.** In GitHub, start **step-18 release** with **Run workflow** and set the share to 10. Watch for 15 minutes, then give it more:
 
 ```text

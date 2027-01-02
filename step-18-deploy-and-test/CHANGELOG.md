@@ -2,7 +2,7 @@
 
 What changed for the people who use the server, newest first. The version number has three parts: the first goes up when a connected app must change something, the second for a new feature, the third for a fix. Each release also carries its commit in Cloudflare.
 
-## 1.0.0 (not released yet)
+## 1.0.0 (1 January 2027)
 
 The first version for customers. It can do what the step 17 server could, and nothing was added or removed for users:
 
