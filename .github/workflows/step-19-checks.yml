@@ -1,0 +1,102 @@
+# Runs on a push that changes step 19: the types, the architecture check, the search questions and all
+# tests, including those that try to reach another company's data. It needs no secrets, and it deploys
+# nothing: step 19 is deployed from Adan's computer.
+name: step-19 checks
+on:
+  push:
+    paths: ["step-19-generative-ui-dashboard/**", ".github/workflows/step-19-checks.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  CF_SEND_TELEMETRY: "false"
+defaults:
+  run:
+    shell: bash
+    working-directory: step-19-generative-ui-dashboard
+jobs:
+  code:
+    name: types, architecture, search
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          # Not a secret: this database exists only while the job runs.
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_OWNER_URL: postgresql://postgres:throwaway@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      # First, because it takes a second and needs nothing installed.
+      - run: bash scripts/check-architecture.sh
+      - run: bash scripts/check-architecture.test.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      - run: npm ci
+      # Writes the types of our bindings. It reads only our config, without signing in to Cloudflare.
+      - run: npx cf workers types
+      - run: npx tsc
+      - run: npx tsc -p widgets
+      - run: node scripts/migrate.ts TEST_OWNER_URL
+      - run: npm run eval:retrieval -- --test
+
+  tests:
+    name: tests ${{ matrix.part }} of 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      # One failing part doesn't stop the others, so one run shows every failure.
+      fail-fast: false
+      matrix:
+        # Vitest deals the test files out over the parts, so a new file can't be forgotten.
+        part: [1, 2, 3, 4]
+    services:
+      # Two servers and not two databases in one: a password belongs to a whole server, and each of
+      # the two databases gets its own.
+      shared:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+      enterprise:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: throwaway
+        ports: ["5434:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: step-19-generative-ui-dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run build:widgets
+      - name: Set up the two test databases
+        run: |
+          # An owner like Neon's: it owns the database but is no superuser. A superuser passes every
+          # permission check, so the tests about what the owner may not do would mean nothing.
+          for port in 5433 5434; do
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/postgres" \
+              -c "CREATE ROLE neondb_owner LOGIN CREATEROLE CREATEDB BYPASSRLS PASSWORD 'throwaway'" \
+              -c "CREATE DATABASE stockroom_test OWNER neondb_owner"
+            psql -v ON_ERROR_STOP=1 "postgresql://postgres:throwaway@127.0.0.1:$port/stockroom_test" -c "CREATE EXTENSION vector"
+          done
+          {
+            echo "TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5433/stockroom_test"
+            echo "ENTERPRISE_TEST_OWNER_URL=postgresql://neondb_owner:throwaway@127.0.0.1:5434/stockroom_test"
+          } > .env
+          npm run db:allow-test-wipe
+          node --env-file=.env scripts/reset-test-db.ts
+          npm run db:connector-password -- shared-test
+          npm run db:connector-password -- enterprise-test
+      - run: npx vitest run --shard=${{ matrix.part }}/4

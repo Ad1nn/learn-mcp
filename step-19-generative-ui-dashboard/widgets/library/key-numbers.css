@@ -1,0 +1,5 @@
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
+.card { border: 1px solid var(--line); border-radius: var(--round); padding: 10px 12px; display: grid; gap: 2px; align-content: start; min-width: 0; }
+.card dt { font-size: 13px; color: var(--ink-soft); }
+.card dd { margin: 0; overflow-wrap: anywhere; }
+.card .big { font-size: 20px; font-weight: 600; line-height: 1.25; }
