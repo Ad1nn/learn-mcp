@@ -71,3 +71,4 @@ node scripts/smoke.ts production
 
 | Date | From | To | How long it took | What we learned |
 | --- | --- | --- | --- | --- |
+| 2027-01-02, 13:59 | Version 2 (`7c66c30`) | Version 1 (`11a292e`), then version 2 again | 16 seconds, and 19 with the five checks. The way forward also took 16 | One command is enough. Both versions had the same server code, so this shows that the switch works, and not how a real difference between two versions would look |

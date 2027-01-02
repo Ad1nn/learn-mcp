@@ -50,7 +50,7 @@ When it isn't clear which mark fits, the higher one counts.
 
 | Release | Commit | Blocking | Important | Minor | Decision |
 | --- | --- | --- | --- | --- | --- |
-| 1.0.0, first release | server code of `dac305f` | 0 | 1, half fixed | 3 | Adan approved it on GitHub on 1 January 2027 |
+| 1.0.0, first release | server code of `dac305f` | 0 | 1, fixed | 3 | Adan approved it on GitHub on 1 January 2027 |
 
 ### 1.0.0, reviewed on 1 January 2027
 
@@ -65,7 +65,7 @@ When it isn't clear which mark fits, the higher one counts.
 
 Findings:
 
-1. **Important: any branch of the repository may use the Cloudflare key.** The GitHub environments have no branch rule, so a workflow on another branch could deploy to staging without the tests, and ask for production. Only Adan can push to the repository, so the risk is small. *Fix:* allow only `main` in both environments. Production has had this rule since 1 January 2027, Staging not yet.
+1. **Important: any branch of the repository may use the Cloudflare key.** The GitHub environments have no branch rule, so a workflow on another branch could deploy to staging without the tests, and ask for production. Only Adan can push to the repository, so the risk is small. *Fix:* allow only `main` in both environments. Fixed: both environments have this rule since 2 January 2027.
 2. **Minor: one key for both environments.** The key of `Staging` could also change production and the other Workers of this account, without the approval. Cloudflare can limit a key to single Workers. Better for a real client.
 3. **Minor: a comment in `cloudflare.config.ts` is out of date.** It says that the secrets are typed in by hand. The first deploy makes them. Changing it now would make the staging results invalid, so it goes into the next release.
 4. **Minor: the reason for the two failed isolation runs on Neon is not proven** (see `VERIFICATION.md`). If it happens again, look for the cause before the next release.
